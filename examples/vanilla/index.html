@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>sigport · vanilla example</title>
+    <style>
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; gap: 24px; padding: 32px 16px; font-family: system-ui, sans-serif; background: #f4f4f5; }
+      @media (prefers-color-scheme: dark) { body { background: #09090b; color: #fafafa; } }
+      #who { font-family: ui-monospace, monospace; font-size: 13px; }
+    </style>
+    <script type="module">
+      import '@sigport/elements/define';
+      const panel = document.querySelector('sigport-signin');
+      panel.addEventListener('sigport-signin', (event) => {
+        document.querySelector('#who').textContent = `Signed in: ${event.detail.account.pubkey}`;
+      });
+    </script>
+  </head>
+  <body>
+    <sigport-signin app-name="sigport example"></sigport-signin>
+    <p id="who"></p>
+  </body>
+</html>

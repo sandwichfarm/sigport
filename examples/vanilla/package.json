@@ -1,0 +1,8 @@
+{
+  "name": "@sigport/example-vanilla",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vite", "build": "vite build", "preview": "vite preview" },
+  "dependencies": { "@sigport/elements": "workspace:^" },
+  "devDependencies": { "vite": "^8.4.1" }
+}

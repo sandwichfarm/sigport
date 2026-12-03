@@ -1,0 +1,67 @@
+import { createSigport, type PageScope } from '@sigport/core';
+import { all } from '@sigport/core/all';
+import { PrivateKeySigner } from 'applesauce-signers';
+import { describe, expect, it } from 'vitest';
+import '../src/define.js';
+import type { SigportSignIn } from '../src/signin.js';
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+async function mount(scope: PageScope): Promise<SigportSignIn> {
+  const element = document.createElement('sigport-signin') as SigportSignIn;
+  element.sigport = createSigport({ adapters: all(), storage: null, scope, waitMs: 5 });
+  document.body.append(element);
+  await element.sigport.detect();
+  await element.updateComplete;
+  return element;
+}
+
+const rows = (element: SigportSignIn) => [...element.shadowRoot!.querySelectorAll<HTMLButtonElement>('.pane.list button.row')];
+
+describe('<sigport-signin>', () => {
+  it('lists the ways to sign in, the extension first when there is one, and signs in with it', async () => {
+    const key = new PrivateKeySigner();
+    const nostr = { getPublicKey: () => key.getPublicKey(), signEvent: (t: never) => key.signEvent(t) };
+    Object.assign(globalThis, { nostr });
+    const element = await mount({ nostr, alby: {} } as unknown as PageScope);
+    const ids = rows(element).map((row) => row.dataset.adapter);
+    expect(ids[0]).toBe('extension');
+    expect(ids).toContain('remote');
+    expect(rows(element)[0]!.textContent).toContain('Alby is ready in this browser');
+
+    const signedIn = new Promise<string>((resolve) => element.addEventListener('sigport-signin', (event) => resolve((event as CustomEvent).detail.account.pubkey)));
+    rows(element)[0]!.click();
+    expect(await signedIn).toBe(await key.getPublicKey());
+    delete (globalThis as Record<string, unknown>).nostr;
+    element.remove();
+  });
+
+  it('slides to the extension list when none is installed', async () => {
+    const element = await mount({} as PageScope);
+    const extensionRow = rows(element).find((row) => row.dataset.adapter === 'extension')!;
+    expect(extensionRow.disabled).toBe(false);
+    extensionRow.click();
+    await tick();
+    await element.updateComplete;
+    const detail = element.shadowRoot!.querySelector('.pane.detail')!;
+    expect(element.shadowRoot!.querySelector('.track')!.classList.contains('deep')).toBe(true);
+    expect(detail.textContent).toContain('Browser extensions');
+    expect(detail.textContent).toContain('nos2x');
+    expect(detail.querySelector('a.side[href*="getalby"]')).not.toBeNull();
+    element.remove();
+  });
+
+  it('draws an adapter form from its view and shows errors in plain words', async () => {
+    const element = await mount({} as PageScope);
+    await element.sigport!.choose('readonly');
+    await element.updateComplete;
+    const input = element.shadowRoot!.querySelector<HTMLInputElement>('.pane.detail input[name="person"]')!;
+    expect(input).not.toBeNull();
+    input.value = 'nope';
+    element.shadowRoot!.querySelector<HTMLFormElement>('.pane.detail form')!.requestSubmit();
+    await tick();
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelector('.pane.detail .error')?.textContent).toMatch(/not an identity/);
+    element.remove();
+  });
+});

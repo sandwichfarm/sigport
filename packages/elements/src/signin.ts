@@ -1,0 +1,460 @@
+import {
+  describeAccount,
+  describeCatalog,
+  describeRows,
+  type Action,
+  type CatalogRow,
+  type Row,
+  type Sigport,
+  type SigportState,
+  type View,
+} from '@sigport/core';
+import type { IAccount } from 'applesauce-accounts';
+import { LitElement, html, nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
+import { encode } from 'uqr';
+import { icon, PATHS } from './icons.js';
+import { DEFAULT_STRINGS, type Strings } from './strings.js';
+import { styles } from './styles.js';
+
+/** Detail of the `sigport-signin` event. */
+export interface SignInDetail {
+  readonly account: IAccount;
+}
+
+/**
+ * The sign-in panel: the ranked list, each adapter's form or pairing code,
+ * and each adapter's list of apps, sliding between them.
+ *
+ * Give it a session with the `sigport` property, or import
+ * `@sigport/elements/define` and configure it with attributes.
+ *
+ * @fires sigport-signin - After a sign-in. `detail.account` is the account.
+ * @fires sigport-signout - After a sign-out.
+ * @csspart card - The outer card.
+ * @csspart row - Every row button.
+ * @example
+ * ```html
+ * <sigport-signin exclude="okx,onekey" app-name="My app"></sigport-signin>
+ * ```
+ */
+export class SigportSignIn extends LitElement {
+  static override styles = styles;
+
+  static override properties = {
+    sigport: { attribute: false },
+    strings: { attribute: false },
+    theme: { reflect: true },
+    include: {},
+    exclude: {},
+    appName: { attribute: 'app-name' },
+    snapId: { attribute: 'snap-id' },
+    relays: {},
+    namespace: {},
+    bare: { type: Boolean, reflect: true },
+    hideFooter: { type: Boolean, attribute: 'hide-footer' },
+    state: { state: true },
+    showOthers: { state: true },
+    deep: { state: true },
+    settled: { state: true },
+    copied: { state: true },
+    switching: { state: true },
+  };
+
+  /**
+   * Makes a session from the element's attributes when none is given.
+   * `@sigport/elements/define` sets it to use every built-in adapter.
+   */
+  static createDefault: ((element: SigportSignIn) => Sigport) | undefined;
+
+  /** The session. Set it to share one session between components. */
+  declare sigport: Sigport | undefined;
+  /** Words to replace. */
+  declare strings: Partial<Strings>;
+  /** `light`, `dark` or `auto` (follows the system). */
+  declare theme: 'light' | 'dark' | 'auto';
+  /** Adapter ids to keep, comma separated. */
+  declare include: string | undefined;
+  /** Adapter ids to drop, comma separated. */
+  declare exclude: string | undefined;
+  /** How the app introduces itself to signers. */
+  declare appName: string | undefined;
+  /** The MetaMask Snap that holds keys. */
+  declare snapId: string | undefined;
+  /** Pairing relays, comma separated. */
+  declare relays: string | undefined;
+  /** Storage key prefix. */
+  declare namespace: string | undefined;
+  /** Drop the card chrome, to sit inside your own. */
+  declare bare: boolean;
+  declare hideFooter: boolean;
+  declare protected state: SigportState | undefined;
+  declare protected showOthers: boolean;
+  declare protected deep: boolean;
+  declare protected settled: boolean;
+  declare protected copied: 'idle' | 'done' | 'failed';
+  declare protected switching: boolean;
+
+  private unsubscribe: (() => void) | undefined;
+  private owned = false;
+  private lastActive: string | null | undefined;
+  private settleTimer: ReturnType<typeof setTimeout> | undefined;
+  private lastScreen: SigportState['screen'] | undefined;
+
+  constructor() {
+    super();
+    this.strings = {};
+    this.theme = 'auto';
+    this.bare = false;
+    this.hideFooter = false;
+    this.showOthers = false;
+    this.deep = false;
+    this.settled = true;
+    this.copied = 'idle';
+    this.switching = false;
+  }
+
+  private get t(): Strings {
+    return { ...DEFAULT_STRINGS, ...this.strings };
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (!this.sigport && SigportSignIn.createDefault) {
+      this.sigport = SigportSignIn.createDefault(this);
+      this.owned = true;
+    }
+    this.attach();
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.unsubscribe?.();
+    this.unsubscribe = undefined;
+    if (this.owned) this.sigport?.destroy();
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has('sigport') && this.isConnected) this.attach();
+  }
+
+  private attach(): void {
+    this.unsubscribe?.();
+    const sigport = this.sigport;
+    if (!sigport) return;
+    this.state = sigport.getState();
+    this.lastActive = this.state.active?.id ?? null;
+    this.unsubscribe = sigport.subscribe((state) => this.receive(state));
+    void sigport.detect();
+  }
+
+  private receive(state: SigportState): void {
+    const active = state.active?.id ?? null;
+    if (active !== this.lastActive) {
+      this.lastActive = active;
+      this.switching = false;
+      if (state.active) this.dispatchEvent(new CustomEvent<SignInDetail>('sigport-signin', { detail: { account: state.active }, bubbles: true, composed: true }));
+      else this.dispatchEvent(new CustomEvent('sigport-signout', { bubbles: true, composed: true }));
+    }
+    if (state.screen !== this.lastScreen) {
+      const deep = state.screen.name !== 'list';
+      if (deep !== this.deep) this.slide(deep);
+      if (deep) this.lastScreen = state.screen;
+      this.copied = 'idle';
+    }
+    this.state = state;
+  }
+
+  /** Slide, then hide the pane that left, so the card takes the height of the one that stayed. */
+  private slide(deep: boolean): void {
+    this.settled = false;
+    this.deep = deep;
+    clearTimeout(this.settleTimer);
+    this.settleTimer = setTimeout(() => {
+      this.settled = true;
+      // Move focus into the pane that arrived, for keyboard and screen reader users.
+      const pane = this.renderRoot.querySelector<HTMLElement>(deep ? '.pane.detail' : '.pane.list');
+      pane?.querySelector<HTMLElement>(deep ? '.back' : 'h2')?.focus?.();
+    }, 360);
+  }
+
+  override render(): TemplateResult {
+    const state = this.state;
+    const t = this.t;
+    if (!state || !this.sigport) return html`<div class="card" part="card"><div class="pane"><p class="looking" role="status">${t.looking}</p></div></div>`;
+    const awayList = this.deep && this.settled;
+    const awayDetail = !this.deep && this.settled;
+    return html`
+      <div class="card" part="card" aria-busy=${state.busy ? 'true' : 'false'}>
+        <div class="viewport">
+          <div class="track ${this.deep ? 'deep' : ''}">
+            <section class="pane list ${awayList ? 'away' : ''}" ?inert=${this.deep} aria-hidden=${this.deep ? 'true' : 'false'}>${this.renderHome(state)}</section>
+            <section class="pane detail ${awayDetail ? 'away' : ''}" ?inert=${!this.deep} aria-hidden=${this.deep ? 'false' : 'true'}>${this.renderDetail(state)}</section>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  private renderHeader(): TemplateResult {
+    const t = this.t;
+    return html`<header part="header"><p class="label">${t.label}</p><h2 part="title" tabindex="-1">${t.title}</h2><p class="lede" part="lede">${t.lede}</p></header>`;
+  }
+
+  private renderHome(state: SigportState): TemplateResult {
+    const t = this.t;
+    const sigport = this.sigport!;
+    if (state.active && !this.switching) {
+      const who = describeAccount(state.active);
+      return html`
+        <header part="header"><p class="label">${t.signedInAs}</p><h2 part="title" tabindex="-1">${who.name}</h2><p class="lede">${who.via}</p></header>
+        <div class="actions">
+          <button type="button" class="btn primary" part="button" @click=${() => sigport.signOut()}>${t.signOut}</button>
+          <button type="button" class="btn" part="button" @click=${() => (this.switching = true)}>${t.switchAccount}</button>
+        </div>
+        ${this.renderFooter()}
+      `;
+    }
+    const remembered = state.accounts.filter((account) => account.id !== state.active?.id);
+    const rows = describeRows(sigport, state);
+    return html`
+      ${this.renderHeader()}
+      ${remembered.length
+        ? html`<section aria-label=${t.remembered}>
+            <p class="label" style="margin-bottom:8px">${t.remembered}</p>
+            <ul>
+              ${remembered.map((account) => {
+                const who = describeAccount(account);
+                return html`<li class="account">
+                  <span class="words"><span class="name">${who.name}</span><span class="hint">${who.via}</span></span>
+                  <button type="button" class="btn" part="button" ?disabled=${state.busy} @click=${() => sigport.resume(account)}>${t.signInRemembered}</button>
+                  <button type="button" class="btn quiet" part="button" aria-label="${t.forget} ${who.name}" @click=${() => sigport.forget(account)}>${t.forget}</button>
+                </li>`;
+              })}
+            </ul>
+          </section>`
+        : nothing}
+      ${state.status !== 'ready'
+        ? html`<p class="looking" role="status">${t.looking}</p>`
+        : html`<ul aria-label=${t.title}>
+            ${rows.shown.map((row) => this.renderRow(row, state))}
+            ${rows.others.length
+              ? html`<li class="toggle">
+                  <button type="button" class="more" aria-expanded=${this.showOthers ? 'true' : 'false'} @click=${() => (this.showOthers = !this.showOthers)}>
+                    ${t.others} (${rows.others.length}) ${icon(this.showOthers ? PATHS.chevronUp : PATHS.chevronDown, 14)}
+                  </button>
+                </li>`
+              : nothing}
+            ${this.showOthers ? rows.others.map((row) => this.renderRow(row, state)) : nothing}
+          </ul>`}
+      ${!this.deep && state.error ? html`<p class="error" part="error" role="alert">${state.error}</p>` : nothing}
+      ${this.renderFooter()}
+    `;
+  }
+
+  private renderFooter(): TemplateResult | typeof nothing {
+    if (this.hideFooter) return nothing;
+    return html`<p class="foot">${this.t.footer} <a href="https://github.com/sandwichfarm/sigport" target="_blank" rel="noopener">sigport</a></p>`;
+  }
+
+  private renderTile(row: { id: string; icon?: readonly string[] | undefined; logo?: string | undefined; label: string }): TemplateResult {
+    if (row.logo) return html`<span class="tile logo" part="tile" aria-hidden="true"><img src=${row.logo} alt="" width="34" height="34" /></span>`;
+    if (row.icon) return html`<span class="tile ${row.id}" part="tile" aria-hidden="true">${icon(row.icon)}</span>`;
+    return html`<span class="tile" part="tile" aria-hidden="true">${row.label.slice(0, 1)}</span>`;
+  }
+
+  private renderRow(row: Row, state: SigportState): TemplateResult {
+    const sigport = this.sigport!;
+    const side = row.side;
+    return html`<li>
+      <button
+        type="button"
+        part="row"
+        class="row ${row.emphasis} ${row.dashed ? 'dashed' : ''}"
+        data-adapter=${row.id}
+        ?disabled=${state.busy || !row.enabled}
+        @click=${() => sigport.choose(row.id)}
+      >
+        ${this.renderTile(row)}
+        <span class="words"><span class="name">${row.label}</span><span class="hint">${row.note}</span></span>
+        ${row.opens ? html`<span class="chev" aria-hidden="true">${icon(PATHS.chevronRight, 16)}</span>` : nothing}
+      </button>
+      ${side
+        ? side.kind === 'catalog'
+          ? html`<button type="button" class="side" part="side" aria-label=${side.label} title=${side.label} @click=${() => sigport.openCatalog(row.id)}>${icon(PATHS.info)}</button>`
+          : html`<a class="side" part="side" href=${side.href} target="_blank" rel="noopener noreferrer" aria-label=${side.label} title=${side.label}>${icon(PATHS[side.kind])}</a>`
+        : nothing}
+    </li>`;
+  }
+
+  private renderDetail(state: SigportState): TemplateResult | typeof nothing {
+    const screen = state.screen.name === 'list' ? this.lastScreen : state.screen;
+    if (!screen || screen.name === 'list') return nothing;
+    const sigport = this.sigport!;
+    const t = this.t;
+    const back = html`<button type="button" class="back" @click=${() => sigport.back()}>${icon(PATHS.back)} ${t.back}</button>`;
+    const error = this.deep && state.error ? html`<p class="error" part="error" role="alert">${state.error}</p>` : nothing;
+
+    if (screen.name === 'catalog') {
+      const adapter = sigport.adapter(screen.adapter);
+      const isExtension = adapter?.kind === 'extension';
+      return html`${back}
+        <header part="header"><h2 part="title">${isExtension ? t.extensionsTitle : `${adapter?.label ?? ''}: ${t.apps}`}</h2><p class="lede">${isExtension ? t.extensionsLede : t.appsLede}</p></header>
+        ${this.renderCatalog(screen.adapter, state)}
+        ${error}
+        <div class="recheck"><span>${t.installedRecheck}</span><button type="button" class="btn" part="button" @click=${() => sigport.recheck()}>${icon(PATHS.refresh, 16)} ${t.recheck}</button></div>`;
+    }
+
+    let view: View | undefined;
+    if (screen.name === 'unlock') {
+      const account = sigport.manager.getAccount(screen.account);
+      view = account ? sigport.adapter(screen.adapter)?.unlock?.view?.(account) : undefined;
+    } else view = sigport.viewOf(screen.adapter);
+    if (!view) return back;
+    const adapter = sigport.adapter(screen.adapter);
+    const catalog = screen.name === 'view' && adapter?.catalog?.length;
+    return html`${back}
+      <header part="header"><h2 part="title">${view.title}</h2>${view.lede ? html`<p class="lede" part="lede">${view.lede}</p>` : nothing}</header>
+      ${view.pairing ? this.renderPairing(view, state) : nothing}
+      ${view.pairing && (view.fields?.length || view.actions?.length) ? html`<div class="or">${t.orPaste}</div>` : nothing}
+      ${view.fields?.length || view.actions?.length ? this.renderForm(view, state) : nothing}
+      ${view.note ? html`<p class="note">${view.note}</p>` : nothing}
+      ${error}
+      ${catalog ? html`<p class="label" style="margin-top:4px">${t.appsTitle}</p>${this.renderCatalog(screen.adapter, state)}` : nothing}`;
+  }
+
+  private renderPairing(view: View, state: SigportState): TemplateResult {
+    const t = this.t;
+    const sigport = this.sigport!;
+    if (!state.pairing) {
+      return html`<ul><li>
+        <button type="button" part="row" class="row top" ?disabled=${state.busy} @click=${() => sigport.startPairing()}>
+          <span class="tile" part="tile" aria-hidden="true">${icon(PATHS.qr)}</span>
+          <span class="words"><span class="name">${view.pairing!.label}</span><span class="hint">${t.pairingNote}</span></span>
+          <span class="chev" aria-hidden="true">${icon(PATHS.chevronRight, 16)}</span>
+        </button>
+      </li></ul>`;
+    }
+    const uri = state.pairing.uri;
+    const qr = encode(uri, { ecc: 'M', border: 0 });
+    const d = qr.data.flatMap((row, y) => row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : ''))).join('');
+    const copy = async (): Promise<void> => {
+      try {
+        await navigator.clipboard.writeText(uri);
+        this.copied = 'done';
+      } catch {
+        this.copied = 'failed';
+      }
+    };
+    return html`<figure class="qr" part="qr">
+      ${svg`<svg viewBox="0 0 ${qr.size} ${qr.size}" role="img" aria-label="Pairing code as a QR code" shape-rendering="crispEdges"><path d=${d} fill="#000"></path></svg>`}
+      <div class="actions"><button type="button" class="btn" part="button" @click=${copy}>${icon(PATHS.copy, 16)} ${this.copied === 'done' ? t.copied : t.copy}</button></div>
+      ${this.copied === 'failed' ? html`<p class="note">${t.copyFailed}</p>` : nothing}
+      <p class="status" role="status"><span class="dot" aria-hidden="true"></span>${t.waiting}</p>
+    </figure>`;
+  }
+
+  private renderForm(view: View, state: SigportState): TemplateResult {
+    const sigport = this.sigport!;
+    const fields = view.fields ?? [];
+    const actions = view.actions ?? [];
+    const claimed = new Set(actions.flatMap((action) => action.fields ?? []));
+    const drawn = new Set<string>();
+    const values = (form: HTMLFormElement): Record<string, string> => Object.fromEntries([...new FormData(form).entries()].map(([key, value]) => [key, String(value)]));
+    const run = (action: Action, form: HTMLFormElement | null): void => {
+      if (form) void sigport.run(action.id, values(form));
+    };
+    const fieldsBefore = (action: Action) => {
+      const names = action.fields ?? fields.filter((field) => !claimed.has(field.name)).map((field) => field.name);
+      const fresh = fields.filter((field) => names.includes(field.name) && !drawn.has(field.name));
+      for (const field of fresh) drawn.add(field.name);
+      return fresh;
+    };
+    const primary = actions.find((action) => action.primary) ?? actions[0];
+    // Group actions so a run of buttons with no new fields between them shares one row.
+    const groups: { fields: typeof fields; actions: Action[] }[] = [];
+    for (const action of actions) {
+      const fresh = fieldsBefore(action);
+      const last = groups.at(-1);
+      if (last && !fresh.length) last.actions.push(action);
+      else groups.push({ fields: [...fresh], actions: [action] });
+    }
+    const leftover = fields.filter((field) => !drawn.has(field.name));
+    if (leftover.length) groups.unshift({ fields: leftover, actions: [] });
+    return html`<form
+      @submit=${(event: SubmitEvent) => {
+        event.preventDefault();
+        if (primary) run(primary, event.currentTarget as HTMLFormElement);
+      }}
+      @input=${() => this.requestUpdate()}
+    >
+      ${groups.map(
+        (group) => html`
+          ${group.fields.map(
+            (field) => html`<label class="field" part="field"
+              >${field.label}<input
+                part="input"
+                class=${field.mono ? 'mono' : ''}
+                name=${field.name}
+                type=${field.type ?? 'text'}
+                .value=${field.value ?? ''}
+                placeholder=${field.placeholder ?? ''}
+                autocomplete=${field.autocomplete ?? 'off'}
+                spellcheck="false"
+            /></label>`,
+          )}
+          ${group.actions.length
+            ? html`<div class="actions">
+                ${group.actions.map(
+                  (action) => html`<button
+                    type=${action === primary ? 'submit' : 'button'}
+                    part="button"
+                    class="btn ${action.primary ? 'primary' : ''}"
+                    ?disabled=${state.busy || !this.filled(action)}
+                    @click=${(event: MouseEvent) => {
+                      if (action === primary) return;
+                      run(action, (event.currentTarget as HTMLElement).closest('form'));
+                    }}
+                  >
+                    ${action.label}
+                  </button>`,
+                )}
+              </div>`
+            : nothing}
+        `,
+      )}
+    </form>`;
+  }
+
+  /** Whether the fields an action needs have something in them. */
+  private filled(action: Action): boolean {
+    if (!action.needs?.length) return true;
+    const form = this.renderRoot.querySelector<HTMLFormElement>('.pane.detail form');
+    if (!form) return false;
+    return action.needs.every((name) => String(new FormData(form).get(name) ?? '').trim().length > 0);
+  }
+
+  private renderCatalog(adapterId: string, state: SigportState): TemplateResult {
+    const sigport = this.sigport!;
+    const rows = describeCatalog(sigport, adapterId, state);
+    const usable = state.availability[adapterId] === 'ready';
+    return html`<ul>
+      ${rows.map((app: CatalogRow) => {
+        const tile = this.renderTile({ id: app.id, logo: app.logo, label: app.name });
+        if (app.installed) {
+          return html`<li>
+            <button type="button" part="row" class="row top" ?disabled=${state.busy || !usable} @click=${() => sigport.choose(adapterId)}>
+              ${tile}<span class="words"><span class="name">${app.name}<span class="badge">${this.t.ready}</span></span><span class="hint">${app.platforms}</span></span>
+            </button>
+          </li>`;
+        }
+        const label = `${app.link === 'download' ? 'Get' : 'Open'} ${app.name}`;
+        return html`<li>
+          <a part="row" class="row quiet" href=${app.href} target="_blank" rel="noopener noreferrer">
+            ${tile}<span class="words"><span class="name">${app.name}</span><span class="hint">${app.platforms}</span></span>
+          </a>
+          <a class="side" part="side" href=${app.href} target="_blank" rel="noopener noreferrer" aria-label=${label} title=${label}>${icon(app.link === 'download' ? PATHS.download : PATHS.open)}</a>
+        </li>`;
+      })}
+    </ul>`;
+  }
+}

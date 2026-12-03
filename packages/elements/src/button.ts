@@ -1,0 +1,112 @@
+import { describeAccount, type Sigport, type SigportState } from '@sigport/core';
+import { LitElement, css, html, nothing, type TemplateResult } from 'lit';
+import { icon, PATHS } from './icons.js';
+import { SigportSignIn } from './signin.js';
+import { DEFAULT_STRINGS, type Strings } from './strings.js';
+import { styles } from './styles.js';
+
+/**
+ * A sign-in button that opens the panel in a dialog, and shows who is signed
+ * in afterwards. Takes the same attributes as `<sigport-signin>`.
+ *
+ * @fires sigport-signin - After a sign-in.
+ * @fires sigport-signout - After a sign-out.
+ * @example
+ * ```html
+ * <sigport-button app-name="My app"></sigport-button>
+ * ```
+ */
+export class SigportButton extends LitElement {
+  static override styles = [
+    styles,
+    css`
+      :host { display: inline-block; width: auto; max-width: none; }
+      dialog { padding: 0; border: 0; background: none; width: min(100vw - 24px, var(--sigport-width)); max-height: calc(100dvh - 24px); overflow: auto; color: inherit; }
+      dialog::backdrop { background: rgb(9 9 11 / 0.5); }
+      .close { position: absolute; top: 12px; right: 12px; z-index: 1; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--sigport-muted); cursor: pointer; border-radius: 999px; }
+      .close:hover { color: var(--sigport-ink); }
+      .wrap { position: relative; }
+    `,
+  ];
+
+  static override properties = {
+    sigport: { attribute: false },
+    strings: { attribute: false },
+    theme: { reflect: true },
+    include: {},
+    exclude: {},
+    appName: { attribute: 'app-name' },
+    snapId: { attribute: 'snap-id' },
+    relays: {},
+    namespace: {},
+    state: { state: true },
+  };
+
+  declare sigport: Sigport | undefined;
+  declare strings: Partial<Strings>;
+  declare theme: 'light' | 'dark' | 'auto';
+  declare include: string | undefined;
+  declare exclude: string | undefined;
+  declare appName: string | undefined;
+  declare snapId: string | undefined;
+  declare relays: string | undefined;
+  declare namespace: string | undefined;
+  declare protected state: SigportState | undefined;
+
+  private unsubscribe: (() => void) | undefined;
+  private owned = false;
+
+  constructor() {
+    super();
+    this.strings = {};
+    this.theme = 'auto';
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (!this.sigport && SigportSignIn.createDefault) {
+      // The panel reads its configuration from an element; this one carries the same attributes.
+      this.sigport = SigportSignIn.createDefault(this as unknown as SigportSignIn);
+      this.owned = true;
+    }
+    const sigport = this.sigport;
+    if (!sigport) return;
+    this.state = sigport.getState();
+    this.unsubscribe = sigport.subscribe((state) => (this.state = state));
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.unsubscribe?.();
+    if (this.owned) this.sigport?.destroy();
+  }
+
+  /** Open the panel. */
+  open(): void {
+    this.renderRoot.querySelector('dialog')?.showModal();
+  }
+
+  /** Close the panel. */
+  close(): void {
+    this.renderRoot.querySelector('dialog')?.close();
+    this.sigport?.back();
+  }
+
+  override render(): TemplateResult {
+    const t = { ...DEFAULT_STRINGS, ...this.strings };
+    const active = this.state?.active;
+    return html`
+      <button type="button" class="btn ${active ? '' : 'primary'}" part="button" @click=${() => this.open()}>
+        ${active ? describeAccount(active).name : t.button}
+      </button>
+      <dialog part="dialog" aria-label=${t.label} @close=${() => this.sigport?.back()} @click=${(event: MouseEvent) => event.target === event.currentTarget && this.close()}>
+        <div class="wrap">
+          <button type="button" class="close" aria-label=${t.close} @click=${() => this.close()}>${icon(PATHS.close)}</button>
+          ${this.sigport
+            ? html`<sigport-signin .sigport=${this.sigport} .strings=${this.strings} theme=${this.theme} @sigport-signin=${() => this.close()}></sigport-signin>`
+            : nothing}
+        </div>
+      </dialog>
+    `;
+  }
+}
