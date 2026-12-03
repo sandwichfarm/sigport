@@ -6,7 +6,8 @@
   "type": "module",
   "sideEffects": [
     "./dist/define.js",
-    "./dist/auto.js"
+    "./dist/auto.js",
+    "./dist/chunk-*.js"
   ],
   "repository": {
     "type": "git",

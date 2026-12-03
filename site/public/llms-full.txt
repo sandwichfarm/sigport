@@ -1,0 +1,1033 @@
+# sigport
+
+> Nostr sign-in for any web app. One adapter interface for NIP-07 browser extensions, NIP-46 remote signers, passkeys, MetaMask Snaps, OKX and OneKey wallets, encrypted local keys, read-only and guest keys. Drop-in web components with React, Vue, Svelte and Solid wrappers, or a headless core for your own UI. Free and open source (MIT).
+
+## Start here
+
+- [Getting started](https://sandwichfarm.github.io/sigport/docs/guide/getting-started): install `@sigport/elements` and add `<sigport-signin>`
+- [Choosing sign-in methods](https://sandwichfarm.github.io/sigport/docs/guide/choosing-methods): `all({ exclude })` or an explicit list of adapters
+- [Frameworks](https://sandwichfarm.github.io/sigport/docs/guide/frameworks): React, Vue, Svelte, Solid, Angular, plain HTML
+- [Your own UI](https://sandwichfarm.github.io/sigport/docs/guide/headless): the headless store and `describeRows`
+- [Theming and customizing](https://sandwichfarm.github.io/sigport/docs/guide/customize): `--sigport-*` tokens, parts, strings, subclassing
+
+## Adapters
+
+- [Built-in adapters](https://sandwichfarm.github.io/sigport/docs/adapters/): extension, remote, metamask, onekey, okx, passkey, local, readonly, guest
+- [Writing an adapter](https://sandwichfarm.github.io/sigport/docs/adapters/writing): `defineAdapter({ id, kind, label, note, detect, connect | view })`
+
+## Reference
+
+- [API](https://sandwichfarm.github.io/sigport/docs/reference/api)
+- [Errors](https://sandwichfarm.github.io/sigport/docs/reference/errors)
+
+## Agent skills
+
+- Install with `npx skills add sandwichfarm/sigport`: sigport-implement, sigport-create-adapter, sigport-headless-ui, sigport-customize-components
+- [Source](https://github.com/sandwichfarm/sigport)
+
+## Quick start
+
+```html
+<script type="module">import '@sigport/elements/define';</script>
+<sigport-signin app-name="My app" exclude="okx,onekey"></sigport-signin>
+```
+
+The `sigport-signin` event's `detail.account` is an applesauce IAccount with `pubkey` and `signEvent()`.
+
+
+---
+
+Source: https://sandwichfarm.github.io/sigport/docs/guide/getting-started
+
+# Getting started
+
+sigport puts a Nostr sign-in panel in your app. It finds what the visitor already has (a browser extension, a wallet, passkey support) and ranks the ways to sign in to match. Every way is an adapter, and you choose which ones to offer.
+
+
+## Install
+
+```sh
+npm i @sigport/elements
+```
+
+Using React, Vue, Svelte or Solid? Install `@sigport/react`, `@sigport/vue`, `@sigport/svelte` or `@sigport/solid` instead. Each one brings the elements and the core with it. See [Frameworks](./frameworks).
+
+## Add the panel
+
+```html
+<script type="module">
+  import '@sigport/elements/define';
+</script>
+
+<sigport-signin app-name="My app"></sigport-signin>
+```
+
+That is the whole setup. `@sigport/elements/define` registers `<sigport-signin>` and `<sigport-button>` with every built-in adapter.
+
+If you'd rather show a button that opens the panel in a dialog:
+
+```html
+<sigport-button app-name="My app"></sigport-button>
+```
+
+## Get the account
+
+Both elements fire `sigport-signin` with the account, and `sigport-signout` when the visitor signs out:
+
+```js
+document.querySelector('sigport-signin').addEventListener('sigport-signin', async (event) => {
+  const account = event.detail.account;
+  const note = await account.signEvent({ kind: 1, content: 'hello', tags: [], created_at: Math.floor(Date.now() / 1000) });
+});
+```
+
+The account is an [applesauce](https://github.com/hzrd149/applesauce) `IAccount`. It has `pubkey`, `signEvent`, and `nip04` / `nip44` encryption when the signer supports it.
+
+Accounts are remembered in `localStorage`, so a returning visitor finds theirs at the top of the panel. Keys are never stored in the clear: local keys are encrypted with a password (NIP-49), and guest keys live only in memory.
+
+## Next
+
+- [Choose which sign-in methods to offer](./choosing-methods)
+- [Use it from your framework](./frameworks)
+- [Draw your own UI on the headless core](./headless)
+- [Restyle the panel](./customize)
+
+
+---
+
+Source: https://sandwichfarm.github.io/sigport/docs/guide/choosing-methods
+
+# Choosing sign-in methods
+
+sigport ships nine adapters. Their ids:
+
+| id | Signs in with |
+|---|---|
+| `extension` | A browser extension (NIP-07): Alby, nos2x, Keys.band… |
+| `remote` | A signer on another device (NIP-46): Amber, Primal, Nsec.app… |
+| `metamask` | MetaMask, through a Snap that holds a Nostr key |
+| `onekey` | The OneKey wallet |
+| `okx` | OKX Wallet |
+| `passkey` | The device's screen lock (WebAuthn PRF) |
+| `local` | A new key made here and encrypted with a password |
+| `readonly` | Someone's public key; signs nothing |
+| `guest` | A throwaway key, gone when the tab closes |
+
+You can offer all of them, all but some, or only the ones you name.
+
+## All, minus some
+
+With attributes:
+
+```html
+<sigport-signin exclude="okx,onekey,metamask"></sigport-signin>
+```
+
+In code:
+
+```ts
+import { createSigport } from '@sigport/core';
+import { all } from '@sigport/core/all';
+
+const sigport = createSigport({ adapters: all({ exclude: ['okx', 'onekey', 'metamask'] }) });
+```
+
+## Only the ones you name
+
+With attributes:
+
+```html
+<sigport-signin include="extension,remote,passkey"></sigport-signin>
+```
+
+In code, import each adapter. Only those end up in your bundle:
+
+```ts
+import { createSigport } from '@sigport/core';
+import { extension } from '@sigport/core/adapters/extension';
+import { remote } from '@sigport/core/adapters/remote';
+import { passkey } from '@sigport/core/adapters/passkey';
+
+const sigport = createSigport({ adapters: [extension(), remote(), passkey()] });
+```
+
+Then hand the session to the panel:
+
+```js
+document.querySelector('sigport-signin').sigport = sigport;
+```
+
+`createSigport` also accepts `include` and `exclude`, which filter whatever `adapters` you give it.
+
+## Options per adapter
+
+Options go to the adapter's factory, or to `all()` under the adapter's id:
+
+```ts
+all({
+  metamask: { snapId: 'npm:@example/nostr-snap' },
+  remote: { relays: ['wss://relay.nsec.app'] },
+  passkey: { rpName: 'My app' },
+  local: { minPassword: 16 },
+  guest: { label: 'Try the demo' },
+});
+```
+
+Every option is listed on [Built-in adapters](../adapters/).
+
+## How the list is ordered
+
+sigport reads the page once, without prompting, and orders the rows to suit the person:
+
+- **A signing extension is installed.** They already have an identity, so the extension and the remote signer lead, followed by any detected wallets.
+- **A wallet but no extension.** The wallets lead, then a passkey and the guest key.
+- **Nothing.** A newcomer is offered a passkey first, then looking around and creating a key.
+
+The extension row always stays in the list. When no extension is installed, clicking it opens a list of extensions to get. Anything else that can't be used here moves behind **Other sign-in options**, with a link to download it or to read why it doesn't work.
+
+To change the order, pass `plan` to `createSigport`. See the [API reference](../reference/api#createsigport).
+
+
+---
+
+Source: https://sandwichfarm.github.io/sigport/docs/guide/frameworks
+
+# Frameworks
+
+Every framework package does two things:
+
+1. Wraps `<sigport-signin>` and `<sigport-button>` as native components.
+2. Binds the headless store to the framework's own reactivity, for [your own UI](./headless).
+
+The wrappers register the custom elements in the browser only, so server rendering is safe.
+
+## React
+
+```sh
+npm i @sigport/react
+```
+
+```tsx
+import { SignIn, SignInButton, useCreateSigport, useSigport, SigportProvider } from '@sigport/react';
+
+export function Login() {
+  return <SignIn appName="My app" exclude="okx" onSignIn={(account) => console.log(account.pubkey)} />;
+}
+
+// Share one session, and read it anywhere:
+function App() {
+  const sigport = useCreateSigport({ adapters: all() });
+  return (
+    <SigportProvider sigport={sigport}>
+      <Header />
+      <SignIn />
+    </SigportProvider>
+  );
+}
+
+function Header() {
+  const { active } = useSigport();
+  return active ? <span>{active.pubkey.slice(0, 8)}</span> : <SignInButton />;
+}
+```
+
+## Vue
+
+```sh
+npm i @sigport/vue
+```
+
+```vue
+<script setup lang="ts">
+import { SignIn, createAndProvideSigport, useSigport } from '@sigport/vue';
+import { all } from '@sigport/core/all';
+
+createAndProvideSigport({ adapters: all({ exclude: ['okx'] }) });
+const state = useSigport();
+</script>
+
+<template>
+  <p v-if="state.active">Signed in</p>
+  <SignIn v-else app-name="My app" @signin="(account) => console.log(account.pubkey)" />
+</template>
+```
+
+When Vue compiles templates, tell it the `sigport-` tags are custom elements:
+
+```ts
+// vite.config.ts
+vue({ template: { compilerOptions: { isCustomElement: (tag) => tag.startsWith('sigport-') } } });
+```
+
+## Svelte
+
+```sh
+npm i @sigport/svelte
+```
+
+```svelte
+<script>
+  import { SignIn, sigportStore } from '@sigport/svelte';
+  import { createSigport } from '@sigport/core';
+  import { all } from '@sigport/core/all';
+
+  const sigport = createSigport({ adapters: all() });
+  const state = sigportStore(sigport);
+</script>
+
+{#if $state.active}
+  <p>Signed in as {$state.active.pubkey}</p>
+{:else}
+  <SignIn {sigport} appName="My app" onsignin={(account) => console.log(account)} />
+{/if}
+```
+
+## Solid
+
+```sh
+npm i @sigport/solid
+```
+
+```tsx
+import { SignIn, createSigportSession, useSigport } from '@sigport/solid';
+import { all } from '@sigport/core/all';
+
+function App() {
+  const sigport = createSigportSession({ adapters: all() });
+  const state = useSigport(sigport);
+  return <Show when={state().active} fallback={<SignIn sigport={sigport} appName="My app" />}>Signed in</Show>;
+}
+```
+
+## Angular
+
+Angular uses the custom elements directly:
+
+```ts
+// main.ts
+import '@sigport/elements/define';
+```
+
+```ts
+@Component({
+  selector: 'app-login',
+  standalone: true,
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
+  template: `<sigport-signin app-name="My app" (sigport-signin)="onSignIn($event)"></sigport-signin>`,
+})
+export class LoginComponent {
+  onSignIn(event: Event) {
+    const account = (event as CustomEvent).detail.account;
+  }
+}
+```
+
+## Plain HTML, Astro, Lit, Qwik and the rest
+
+Anything that renders HTML can use the elements:
+
+```html
+<script type="module">import '@sigport/elements/define';</script>
+<sigport-signin app-name="My app"></sigport-signin>
+```
+
+In Astro, put the import in a `<script>` tag (Astro bundles it for the browser), or in a `client:only` island.
+
+
+---
+
+Source: https://sandwichfarm.github.io/sigport/docs/guide/headless
+
+# Your own UI
+
+The panel is one way to draw sigport. Underneath is `createSigport()`, a framework-free store with sigport's detection, ranking, adapters and account handling. Bind it to your framework and draw whatever markup you like.
+
+## Make a session
+
+```ts
+import { createSigport } from '@sigport/core';
+import { all } from '@sigport/core/all';
+
+const sigport = createSigport({ adapters: all(), app: { name: 'My app' } });
+await sigport.detect(); // reads the page once, never prompts
+```
+
+## Bind its state
+
+| Stack | Binding |
+|---|---|
+| React | `useSigport(sigport)` |
+| Vue | `useSigport(sigport)`, a shallow ref |
+| Svelte | `sigportStore(sigport)`, then `$state` |
+| Solid | `useSigport(sigport)`, an accessor |
+| Anything | `sigport.subscribe(render)` and `sigport.getState()` |
+
+## Draw the list
+
+`describeRows` turns the plan into rows that are ready to draw:
+
+```ts
+import { describeRows } from '@sigport/core';
+
+const { shown, others } = describeRows(sigport, state);
+```
+
+Each row has:
+
+| Field | Meaning |
+|---|---|
+| `label`, `note` | Title and subtitle |
+| `icon` / `logo` | 24×24 stroke paths, or an image URL |
+| `emphasis` | `top`, `likely` or `quiet`: how strongly to draw it |
+| `enabled` | Whether clicking does anything |
+| `opens` | It slides to another view: draw a chevron |
+| `dashed` | A throwaway: draw it dashed |
+| `side` | The square on the right: `{ kind: 'catalog' }`, or a link `{ kind: 'info' \| 'download' \| 'open', href }` |
+
+Wire the clicks to the store:
+
+```ts
+row.onclick = () => sigport.choose(id);           // sign in, or open its view or catalog
+square.onclick = () => sigport.openCatalog(id);   // when side.kind === 'catalog'
+```
+
+Here is a small React version:
+
+```tsx
+function Picker({ sigport }) {
+  const state = useSigport(sigport);
+  const { shown } = describeRows(sigport, state);
+  if (state.status !== 'ready') return <p>Looking for ways to sign in…</p>;
+  return (
+    <ul>
+      {shown.map((row) => (
+        <li key={row.id}>
+          <button disabled={!row.enabled || state.busy} onClick={() => sigport.choose(row.id)}>
+            <strong>{row.label}</strong> <small>{row.note}</small>
+          </button>
+        </li>
+      ))}
+      {state.error && <li role="alert">{state.error}</li>}
+    </ul>
+  );
+}
+```
+
+## The other screens
+
+`state.screen` says what to show:
+
+- **`{ name: 'list' }`.** The list above.
+- **`{ name: 'view', adapter }`.** Draw `sigport.viewOf(adapter)`. Its `fields` are inputs and its `actions` are buttons that call `sigport.run(action.id, values)`. With `view.pairing`, a button calls `sigport.startPairing()`, and `state.pairing.uri` is the code to render as a QR.
+- **`{ name: 'catalog', adapter }`.** Draw `describeCatalog(sigport, adapter, state)`: apps with `name`, `platforms`, `href`, `link`, `installed`.
+- **`{ name: 'unlock', adapter, account }`.** A remembered account needs a password. Draw `sigport.adapter(adapter).unlock.view(account)`.
+
+`sigport.back()` returns to the list from any of them.
+
+## Remembered and active accounts
+
+- `state.accounts` lists remembered accounts. `describeAccount(account)` gives `{ name, via }`.
+- `sigport.resume(account)` signs in with one, unlocking it first if it needs a passkey or a password.
+- `sigport.forget(account)` drops it.
+- `state.active` is the signed-in account. `sigport.signOut()` signs out.
+
+## Lower still
+
+`planSignIn(detected)` is a pure function from availability to rows. Adapters are plain objects with `detect()`, `connect()` and `view`. You can use them with no store at all.
+
+## Keep these
+
+- **Detect before you draw the list,** so rows never move under the pointer.
+- **Call `choose`, `run` and `resume` from click handlers.** Browsers only show a passkey prompt in response to the person's own action.
+- **Show `state.error` in a `role="alert"` region.** It is already in plain words.
+
+
+---
+
+Source: https://sandwichfarm.github.io/sigport/docs/guide/customize
+
+# Theming and customizing
+
+The panel ships with a neutral skin called Graphite: zinc grays, a near-black accent, light and dark. Change it from the outside, from lightest touch to heaviest.
+
+## Tokens
+
+Every color, radius and font is a CSS custom property:
+
+```css
+sigport-signin,
+sigport-button {
+  --sigport-accent: #2563eb;
+  --sigport-accent-ink: #ffffff;
+  --sigport-radius: 16px;
+  --sigport-font: 'Geist', system-ui, sans-serif;
+}
+```
+
+| Token | Used for |
+|---|---|
+| `--sigport-accent`, `--sigport-accent-ink` | Top-row border, primary buttons, focus ring; text on them |
+| `--sigport-raised`, `--sigport-bg`, `--sigport-sunken` | Card, rows and inputs, tiles |
+| `--sigport-ink`, `--sigport-muted` | Text |
+| `--sigport-line`, `--sigport-line-strong` | Borders |
+| `--sigport-top-bg` | The suggested row's fill |
+| `--sigport-danger` | Errors |
+| `--sigport-radius`, `--sigport-width` | Corner radius, panel width |
+| `--sigport-font`, `--sigport-mono`, `--sigport-ease` | Type and motion |
+
+## Light and dark
+
+`theme="auto"` (the default) follows the system. `theme="light"` and `theme="dark"` force one. To restyle dark mode, set the tokens under `[theme='dark']`.
+
+## Fitting into your own card
+
+- `bare` drops the card's background, border and radius, so the panel sits inside your modal.
+- `hide-footer` removes "Secured by sigport".
+
+## Parts
+
+For anything the tokens don't reach:
+
+```css
+sigport-signin::part(title) { font-family: 'Fraunces', serif; }
+sigport-signin::part(row) { min-height: 56px; }
+```
+
+The parts are `card`, `header`, `title`, `lede`, `row`, `tile`, `side`, `button`, `field`, `input`, `qr` and `error`. `<sigport-button>` also has `dialog`.
+
+## Words
+
+```js
+panel.strings = { title: 'Log in to Acme', lede: 'Pick whatever you already use.' };
+```
+
+Every key is in `DEFAULT_STRINGS` from `@sigport/elements`. Error sentences come from `createSigport({ messages })`. See [Errors](../reference/errors).
+
+## Labels, notes and app lists
+
+Adapters carry their own words and catalogs. Pass options, or spread and override:
+
+```ts
+import { EXTENSIONS, extension } from '@sigport/core/adapters/extension';
+import { passkey } from '@sigport/core/adapters/passkey';
+
+createSigport({
+  adapters: [
+    extension({ catalog: [...EXTENSIONS, { id: 'mine', name: 'My Signer', platforms: 'Chrome', href: 'https://example.com', link: 'download' }] }),
+    { ...passkey(), label: 'Face ID or fingerprint' },
+  ],
+});
+```
+
+## Subclassing
+
+`SigportSignIn` is a [Lit](https://lit.dev) element. Import it from `@sigport/elements`, which registers nothing, then extend it:
+
+```ts
+import { SigportSignIn } from '@sigport/elements';
+import { css } from 'lit';
+
+class AcmeSignIn extends SigportSignIn {
+  static override styles = [SigportSignIn.styles, css`.label { display: none; }`];
+}
+customElements.define('acme-signin', AcmeSignIn);
+```
+
+If you need different markup altogether, build [your own UI](./headless) on the headless core.
+
+
+---
+
+Source: https://sandwichfarm.github.io/sigport/docs/guide/skills
+
+# Agent skills
+
+sigport comes with skills for coding agents (Claude Code, Cursor, Codex and others), in the [skills.sh](https://skills.sh) format. Install them into a project:
+
+```sh
+npx skills add sandwichfarm/sigport
+```
+
+| Skill | Teaches the agent to |
+|---|---|
+| `sigport-implement` | Add sign-in to an app in any framework, and choose the methods to offer |
+| `sigport-create-adapter` | Write a new adapter: detection, one-click or form, catalog, unlock |
+| `sigport-headless-ui` | Build a custom UI on the headless store |
+| `sigport-customize-components` | Restyle, reword, extend or subclass the built-in components |
+
+The skills live in [`skills/`](https://github.com/sandwichfarm/sigport/tree/main/skills) in the repository.
+
+
+---
+
+Source: https://sandwichfarm.github.io/sigport/docs/guide/kernl
+
+# Coming from kernl
+
+sigport is kernl's sign-in, taken out of kernl so other apps can use it. The adapters, the ranking and the error handling work the same way. sigport's tests include kernl's sign-in ordering scenarios and its wallet-signer checks, ported as they are. The default skin is neutral rather than kernl's.
+
+To switch kernl over without changing anyone's keys or stored identities, pass kernl's own values:
+
+```ts
+import { createSigport } from '@sigport/core';
+import { all } from '@sigport/core/all';
+
+const sigport = createSigport({
+  namespace: 'kernl', // reads kernl:accounts:v1 and kernl:active-account:v1
+  app: { name: 'kernl' },
+  adapters: all({
+    passkey: { salt: 'kernl passkey identity v1', info: 'kernl secp256k1 key v1', rpName: 'kernl' },
+    metamask: { snapId: import.meta.env.PUBLIC_KERNL_IDENTITY_SNAP },
+    remote: { pool: kernl.pool },
+    guest: { name: 'Just looking' },
+  }),
+});
+```
+
+| kernl | sigport |
+|---|---|
+| `PasskeyIdentity` | `PasskeyAccount` (account type `passkey`, same saved form) |
+| `SnapIdentity` | `SnapAccount` (`metamask-snap`) |
+| `OneKeyIdentity`, `OkxIdentity` | `OneKeyAccount` (`onekey`), `OkxAccount` (`okx`) |
+| `createThrowawayIdentity` | `createThrowawayAccount` (`throwaway`) |
+| `detectSignIn` + `planSignIn` | each adapter's `detect` + `planSignIn` |
+| method `create` / `look` | adapter `local` / `guest` (kinds `create` / `look`) |
+
+The account `type` strings are unchanged, so saved accounts restore as they are.
+
+
+---
+
+Source: https://sandwichfarm.github.io/sigport/docs/adapters/index
+
+# Built-in adapters
+
+Each adapter is a folder in [`packages/core/src/adapters/`](https://github.com/sandwichfarm/sigport/tree/main/packages/core/src/adapters), importable on its own from `@sigport/core/adapters/<id>`.
+
+## extension
+
+A browser extension that signs for pages ([NIP-07](https://github.com/nostr-protocol/nips/blob/master/07.md)).
+
+```ts
+import { extension, EXTENSIONS } from '@sigport/core/adapters/extension';
+extension({ catalog?, label?, note? });
+```
+
+- **Detection:** finds a `window.nostr` that isn't OneKey's or OKX's (wallets put their provider there too).
+- **Signing in:** one click.
+- **Catalog:** the row's ⓘ opens a list of extensions. When none is installed, the row itself opens it. The list includes Alby, nos2x, nos2x-fox, Keys.band, Soapbox Signer, Flamingo and Nostash. Only Alby can be identified once installed (`window.alby`); the others all look like `window.nostr`.
+
+## remote
+
+A signer on another device ([NIP-46](https://github.com/nostr-protocol/nips/blob/master/46.md)).
+
+```ts
+import { remote, SIGNER_APPS, DEFAULT_PAIRING_RELAYS } from '@sigport/core/adapters/remote';
+remote({ relays?, pool?, catalog?, scheme?, label?, note? });
+```
+
+- **Signing in:** show a `nostrconnect://` QR code and wait for the signer to accept, or paste the `bunker://` code the signer gives.
+- **`relays`:** where the pairing code asks the signer to answer. Defaults to `DEFAULT_PAIRING_RELAYS`.
+- **`pool`:** an applesauce `RelayPool` to share. A new one is made otherwise.
+- **Catalog:** shown under the form. It includes Amber, Primal, Aegis, Clave, Nsec.app and Keycast.
+
+## metamask
+
+MetaMask, through a Snap that holds a Nostr key.
+
+```ts
+import { metamask } from '@sigport/core/adapters/metamask';
+metamask({ snapId?, logo? });
+```
+
+- **Detection:** MetaMask is found by EIP-6963 announcement, never through `window.ethereum`. Without `snapId` it is listed as "Not ready yet". If it is too old for Snaps, it shows "Needs an update".
+- **Signing in:** one click. MetaMask asks to install the Snap the first time.
+
+## onekey, okx
+
+The OneKey wallet (`window.$onekey.nostr`) and OKX Wallet (`window.okxwallet.nostr`).
+
+```ts
+import { onekey } from '@sigport/core/adapters/onekey';
+import { okx } from '@sigport/core/adapters/okx';
+```
+
+- **Signing in:** one click.
+- **Checks:** every key and signature the wallet returns is verified before it is trusted.
+- **Remembering:** by public key only.
+
+## passkey
+
+A key from the device's screen lock. The passkey's secret (WebAuthn PRF) is turned into a Nostr key every time it is used, and nothing is written down.
+
+```ts
+import { passkey, DEFAULT_DERIVATION } from '@sigport/core/adapters/passkey';
+passkey({ salt?, info?, rpName?, defaultName? });
+```
+
+- **Detection:** passkeys with secrets, without prompting.
+- **Signing in:** **Use my passkey**, or **Make a new passkey**.
+- **Remembering:** a remembered passkey account is locked until its passkey is used again.
+
+::: warning
+`salt` and `info` decide every key. Set them once, and never change them.
+:::
+
+## local
+
+A new key, made here and encrypted with a password ([NIP-49](https://github.com/nostr-protocol/nips/blob/master/49.md)).
+
+```ts
+import { local } from '@sigport/core/adapters/local';
+local({ minPassword? }); // 12 by default
+```
+
+A remembered local account asks for its password before it signs.
+
+## readonly
+
+Watch as anyone, sign nothing. Accepts hex, `npub`, `nprofile` or a NIP-05 address.
+
+```ts
+import { readonly, locatePerson } from '@sigport/core/adapters/readonly';
+```
+
+## guest
+
+A throwaway key that lives in memory and is gone when the tab closes. It is never saved.
+
+```ts
+import { guest } from '@sigport/core/adapters/guest';
+guest({ label?, note?, name? });
+```
+
+
+---
+
+Source: https://sandwichfarm.github.io/sigport/docs/adapters/writing
+
+# Writing an adapter
+
+An adapter is one plain object. It says what the row is called, how to tell whether it works on this page, and how to sign in. The built-in UI draws everything from that object, so a new adapter works in every framework without writing UI.
+
+## Where it lives
+
+To add one to sigport itself, create `packages/core/src/adapters/<id>/index.ts`:
+
+```
+packages/core/src/adapters/
+├── extension/   index.ts, catalog.ts
+├── remote/      index.ts, catalog.ts
+├── metamask/    index.ts, signer.ts, logo.ts
+├── onekey/      index.ts, logo.ts
+├── okx/         index.ts, logo.ts
+├── passkey/     index.ts, signer.ts
+├── local/       index.ts
+├── readonly/    index.ts
+├── guest/       index.ts
+└── _shared/     helpers, not an adapter
+```
+
+The build turns every folder into `@sigport/core/adapters/<id>`. To put it in `all()`, add it to `src/all.ts`.
+
+In your own app, an adapter can live in any file.
+
+## One click
+
+```ts
+import { defineAdapter } from '@sigport/core';
+
+export const myWallet = () =>
+  defineAdapter({
+    id: 'my-wallet',
+    kind: 'wallet',
+    label: 'My Wallet',
+    note: 'Key from your wallet',
+    logo: '/my-wallet.svg',
+    links: { info: 'https://example.com/docs', download: 'https://example.com/download' },
+    detect: ({ scope }) => (scope.myWallet?.nostr ? 'ready' : 'missing'),
+    connect: ({ scope }) => MyWalletAccount.connect(scope),
+    accounts: [MyWalletAccount],
+  });
+```
+
+Then offer it next to the others:
+
+```ts
+createSigport({ adapters: [...all(), myWallet()] });
+```
+
+## The fields
+
+| Field | Required | Meaning |
+|---|---|---|
+| `id` | yes | Unique. Used by `include`, `exclude` and `choose(id)` |
+| `kind` | yes | How the list ranks it (below) |
+| `label`, `note` | yes | Row title and subtitle |
+| `icon` / `logo` | | 24×24 stroke paths, or an image URL |
+| `links` | | `info` and `download` URLs, used when it can't be used here |
+| `notes` | | Subtitles per availability: `missing`, `outdated`, `unsupported` |
+| `detect` | | Returns `ready`, `missing`, `outdated` or `unsupported`. Must never prompt. Always `ready` without it |
+| `connect` | | One click: returns an applesauce `IAccount` |
+| `view` | | A form or pairing code (below) |
+| `catalog` | | Apps that provide it (below) |
+| `accounts` | | Account classes to restore remembered accounts |
+| `unlock` | | How a remembered account is unlocked |
+| `setup` | | Runs once per session: global setup such as a relay pool |
+
+## Kinds
+
+The list is ranked by kind, never by id:
+
+| Kind | Placement |
+|---|---|
+| `extension` | Leads when usable. Always listed; opens its catalog when absent |
+| `wallet` | Leads when there is no extension |
+| `remote` | Second after an extension; lower otherwise |
+| `passkey` | Leads for newcomers |
+| `create` | Makes a new key |
+| `readonly` | Signs nothing |
+| `look` | A throwaway key |
+
+Anything that is not `ready` (except an extension) moves behind **Other sign-in options**. It links to `links.download` when missing or outdated, and to `links.info` when unsupported.
+
+## Forms and pairing codes
+
+```ts
+view: (app) => ({
+  title: 'My signer',
+  lede: 'Paste the token your signer shows.',
+  fields: [{ name: 'token', label: 'Token', mono: true, placeholder: 'tok_…' }],
+  actions: [
+    {
+      id: 'connect',
+      label: 'Connect',
+      primary: true,
+      needs: ['token'],
+      run: async ({ values, signal }) => MyAccount.fromToken(values.token!, { signal }),
+    },
+  ],
+  pairing: {
+    label: 'Show a pairing code',
+    start: async ({ signal, app }) => {
+      const session = await openSession(app);
+      return { uri: session.uri, account: session.waitForAccount(signal) };
+    },
+  },
+}),
+```
+
+- A row with a `view` and no `connect` shows a chevron and slides to the view.
+- `needs` keeps a button disabled until those fields have something in them.
+- `fields: ['name']` on an action draws only those fields with that button.
+- `run` returns an account to sign in, or nothing to stay on the view.
+- `signal` aborts when the person goes back.
+
+## Catalogs
+
+```ts
+catalog: [
+  { id: 'acme', name: 'Acme Signer', platforms: 'Android', href: 'https://example.com/acme', link: 'download' },
+  { id: 'web', name: 'Web Signer', platforms: 'Web', href: 'https://signer.example', link: 'open', detect: (scope) => Boolean(scope.webSigner) },
+],
+```
+
+With a catalog:
+
+- A usable one-click row gets an ⓘ square that slides to the list.
+- A missing row opens the list.
+- A view lists the apps under its form.
+
+## Unlocking remembered accounts
+
+```ts
+unlock: {
+  needs: (account) => account instanceof MyAccount && !account.unlocked,
+  run: (account) => (account as MyAccount).unlock(),   // a prompt, run from the click
+  // or a form:
+  view: (account) => ({ title: 'Unlock', fields: [/* … */], actions: [/* … */] }),
+},
+```
+
+## Errors
+
+Throw `new Error('reason:detail')`, where the reason is `denied`, `unavailable` or `invalid`. Give your codes words with `createSigport({ messages })`. Any other message is shown as written. See [Errors](../reference/errors).
+
+## Rules
+
+- Never prompt in `detect`.
+- Read `window` only inside functions, never at import time.
+- Verify what a wallet returns, using `checkedWalletKey` and `checkedWalletEvent`.
+- Never persist a plaintext key. `nsec` and `seed-words` account types are refused.
+
+## Testing
+
+```ts
+const sigport = createSigport({ adapters: [myWallet()], storage: null, scope: { myWallet: fake } as never });
+expect((await sigport.detect()).shown[0]).toMatchObject({ id: 'my-wallet', emphasis: 'top' });
+await sigport.choose('my-wallet');
+expect(sigport.getState().active?.pubkey).toBe(expected);
+```
+
+
+---
+
+Source: https://sandwichfarm.github.io/sigport/docs/reference/api
+
+# API
+
+## createSigport
+
+```ts
+import { createSigport } from '@sigport/core';
+const sigport = createSigport(options);
+```
+
+| Option | Type | Default |
+|---|---|---|
+| `adapters` | `Adapter[]` | required. `all()` gives every built-in one |
+| `include` | `string[]` | keep only these ids |
+| `exclude` | `string[]` | drop these ids |
+| `app` | `{ name, url?, image? }` | `{ name: 'sigport', url: location.origin }` |
+| `storage` | `StorageLike \| null` | `localStorage`; `null` remembers nothing |
+| `namespace` | `string` | `'sigport'`, so accounts are kept at `sigport:accounts:v1` |
+| `messages` | `Record<code, string>` | error sentences to override |
+| `plan` | `(detected) => Plan` | `planSignIn` |
+| `scope` | `PageScope` | `globalThis` |
+| `waitMs` | `number` | `300`: how long wallets get to announce themselves |
+| `onSignIn` | `(account) => void` | |
+| `onSignOut` | `() => void` | |
+
+Nothing touches the page until `detect()` runs, so a session is safe to create during server rendering.
+
+### Session
+
+| Member | Does |
+|---|---|
+| `getState()` | The current [state](#state) |
+| `subscribe(listener)` | Calls `listener(state)` on every change; returns the unsubscribe |
+| `detect()` | Reads the page once and plans the list; later calls return the first result |
+| `recheck()` | Reads the page again |
+| `choose(id)` | What a row does: one-click sign-in, or open the view or catalog |
+| `openCatalog(id)` | Opens an adapter's list of apps |
+| `back()` | Back to the list; stops pairing |
+| `run(actionId, values)` | Runs an action of the open view |
+| `startPairing()` | Shows the open view's pairing code and waits for the signer |
+| `signInWith(account)` | Signs in with an account made elsewhere |
+| `resume(account)` | Signs in with a remembered account, unlocking it if needed |
+| `signOut()` | Signs out; the account stays remembered |
+| `forget(account)` | Drops a remembered account |
+| `dismissError()` | Clears the error |
+| `adapter(id)`, `viewOf(id)` | An adapter and its resolved view |
+| `adapters`, `manager`, `app` | The adapters in use, applesauce's `AccountManager`, the app info |
+| `destroy()` | Stops listening |
+
+### State
+
+| Field | Type |
+|---|---|
+| `status` | `'idle' \| 'detecting' \| 'ready'` |
+| `plan` | `{ shown: PlannedOption[], others: PlannedOption[] } \| null` |
+| `availability` | `Record<id, 'ready' \| 'missing' \| 'outdated' \| 'unsupported'>` |
+| `installed` | `Record<id, string[]>`: catalog apps found in the page |
+| `screen` | `{ name: 'list' } \| { name: 'view', adapter } \| { name: 'catalog', adapter } \| { name: 'unlock', adapter, account }` |
+| `pairing` | `{ uri } \| null` |
+| `busy` | `boolean` |
+| `error` | `string \| null`, in plain words |
+| `accounts` | remembered `IAccount[]`, throwaways excluded |
+| `active` | `IAccount \| null` |
+
+## all
+
+```ts
+import { all, BUILT_IN_IDS } from '@sigport/core/all';
+all({ include?, exclude?, extension?, remote?, metamask?, passkey?, local?, guest? });
+```
+
+Returns the built-in adapters in kernl's order (`extension`, `remote`, `metamask`, `onekey`, `okx`, `passkey`, `local`, `readonly`, `guest`), each with its options.
+
+## defineAdapter
+
+Returns the adapter you give it, typed. See [Writing an adapter](../adapters/writing).
+
+## planSignIn
+
+```ts
+planSignIn(detected: { id, kind, availability, links? }[]): { shown, others }
+```
+
+The ranking, as a pure function.
+
+## Presentation helpers
+
+| Helper | Returns |
+|---|---|
+| `describeRows(sigport, state)` | `{ shown: Row[], others: Row[] }` ready to draw |
+| `describeRow(sigport, option, state)` | One `Row` |
+| `describeCatalog(sigport, id, state)` | An adapter's apps, installed ones first |
+| `describeAccount(account)` | `{ name, via }` |
+| `describeError(reason, messages?)` | A sentence |
+
+## Accounts
+
+| Export | |
+|---|---|
+| `createAccounts({ storage, namespace, types })` | applesauce `AccountManager`, restored and saved |
+| `SafeAccountManager` | refuses `nsec` and `seed-words` accounts |
+| `PLAINTEXT_KEY_ACCOUNT_TYPES` | `['nsec', 'seed-words']` |
+| `checkedWalletKey`, `checkedWalletEvent` | verify what a wallet returns |
+| `WalletProviderSigner` | a signer over any NIP-07-shaped provider |
+
+## Elements
+
+| Export from `@sigport/elements` | |
+|---|---|
+| `SigportSignIn` | the panel class (registers nothing) |
+| `SigportButton` | the button-and-dialog class |
+| `DEFAULT_STRINGS` | every word the panel shows |
+| `graphite` | the stylesheet |
+
+`@sigport/elements/define` registers `<sigport-signin>` and `<sigport-button>` with every built-in adapter.
+
+Attributes: `app-name`, `include`, `exclude`, `snap-id`, `relays`, `namespace`, `theme`, `bare`, `hide-footer`. Properties: `sigport`, `strings`. Events: `sigport-signin` (`detail.account`), `sigport-signout`.
+
+
+---
+
+Source: https://sandwichfarm.github.io/sigport/docs/reference/errors
+
+# Errors
+
+Adapters throw `Error`s whose message is a code: `reason:detail`.
+
+- `denied`: the person or the signer said no.
+- `unavailable`: something isn't there.
+- `invalid`: something came back wrong.
+
+sigport turns codes into sentences before putting them in `state.error`. A message that isn't a code is shown as written. Network failures become "The signer did not answer. Check that it is open, then try again."
+
+| Code | Sentence |
+|---|---|
+| `invalid:person` | That is not an identity. Paste an npub, nprofile, NIP-05 address, or 64-character hex key. |
+| `invalid:pairing-code` | That is not a pairing code. Copy the whole code from your signer app and paste it again. |
+| `invalid:password-mismatch` | The two passwords differ. |
+| `denied:passkey-cancelled` | The passkey was not used. |
+| `denied:passkey-mismatch` | That passkey belongs to a different identity. |
+| `unavailable:passkey-secret` | This passkey cannot sign here. Try another one, or another way to sign in. |
+| `unavailable:wallet-missing` | The wallet is not in this browser any more. |
+| `unavailable:wallet-cannot-encrypt` | The wallet cannot encrypt messages. |
+| `unavailable:snap-unconfigured` | MetaMask sign-in is not set up on this site. |
+| `invalid:wallet-key`, `invalid:wallet-signature` | The wallet answered with something that does not check out. |
+| `denied:plaintext-key-persistence` | This identity cannot be remembered. |
+
+Override any of them, or add your own:
+
+```ts
+createSigport({
+  adapters,
+  messages: {
+    'denied:passkey-cancelled': 'No worries — try again when you are ready.',
+    'denied:my-wallet-locked': 'Unlock My Wallet first.',
+  },
+});
+```

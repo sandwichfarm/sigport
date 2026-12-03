@@ -5,7 +5,8 @@ export default defineConfig({
   format: ['esm'],
   dts: true,
   clean: true,
-  splitting: true,
+  // No shared chunks: define.js keeps its own registration code, so bundlers never drop it as side-effect free.
+  splitting: false,
   target: 'es2022',
   external: ['@sigport/core', /^@sigport\/core\//],
 });

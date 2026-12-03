@@ -1,0 +1,210 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const url = 'https://sandwichfarm.github.io/sigport/';
+const docs = `${base}/docs/`;
+const title = 'sigport · Nostr sign-in for any web app';
+const description =
+  'Drop-in Nostr sign-in for any web app: browser extensions, remote signers, passkeys and wallets behind one adapter interface. Web components plus React, Vue, Svelte and Solid. Free, MIT.';
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'SoftwareApplication',
+      '@id': `${url}#software`,
+      name: 'sigport',
+      applicationCategory: 'DeveloperApplication',
+      operatingSystem: 'Any (web browser)',
+      description,
+      url,
+      downloadUrl: 'https://www.npmjs.com/package/@sigport/elements',
+      softwareHelp: `${url}docs/`,
+      license: 'https://opensource.org/licenses/MIT',
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      featureList: [
+        'NIP-07 browser extensions',
+        'NIP-46 remote signers (bunker and nostrconnect)',
+        'Passkeys (WebAuthn PRF)',
+        'MetaMask Snaps',
+        'OKX Wallet',
+        'OneKey',
+        'Password-encrypted local keys (NIP-49)',
+        'Read-only and guest keys',
+      ],
+    },
+    {
+      '@type': 'SoftwareSourceCode',
+      name: 'sigport',
+      codeRepository: 'https://github.com/sandwichfarm/sigport',
+      programmingLanguage: 'TypeScript',
+      license: 'https://opensource.org/licenses/MIT',
+      targetProduct: { '@id': `${url}#software` },
+    },
+    { '@type': 'WebSite', name: 'sigport', url },
+    { '@type': 'Organization', name: 'sandwichfarm', url: 'https://github.com/sandwichfarm' },
+  ],
+};
+const frameworks = ['HTML', 'React', 'Vue', 'Svelte', 'Solid', 'Angular'];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={url} />
+    <link rel="icon" href={`${base}/favicon.svg`} type="image/svg+xml" />
+    <link rel="alternate" type="text/markdown" href={`${base}/index.md`} title="This page as Markdown" />
+    <link rel="alternate" type="text/plain" href={`${base}/llms.txt`} title="llms.txt" />
+    <link rel="sitemap" href={`${base}/sitemap.xml`} />
+    <meta name="theme-color" content="#f4f4f5" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="sigport" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={url} />
+    <meta property="og:image" content={`${url}og.png`} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={`${url}og.png`} />
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    <style is:global>
+      :root {
+        --bg: #f4f4f5;
+        --raised: #ffffff;
+        --ink: #18181b;
+        --muted: #52525b;
+        --line: #e4e4e7;
+        --code: #18181b;
+        --code-ink: #fafafa;
+        --font: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root { --bg: #09090b; --raised: #111113; --ink: #fafafa; --muted: #a1a1aa; --line: #27272a; --code: #18181b; --code-ink: #fafafa; }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; }
+      body { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; background: var(--bg); color: var(--ink); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+      a { color: inherit; }
+      :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
+
+      .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px clamp(16px, 4vw, 40px); }
+      .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; text-decoration: none; letter-spacing: -0.01em; }
+      .bar nav ul { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; }
+      .bar nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; font-size: 14px; color: var(--muted); text-decoration: none; border-radius: 999px; }
+      .bar nav a:hover { color: var(--ink); }
+
+      main { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: clamp(32px, 6vw, 88px); width: min(1180px, 100%); margin: 0 auto; padding: 0 clamp(16px, 4vw, 40px); }
+      .pitch { display: flex; flex-direction: column; gap: 22px; max-width: 34rem; }
+      .eyebrow { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+      h1 { margin: 0; font-size: clamp(36px, 5.2vw, 60px); line-height: 1.02; letter-spacing: -0.035em; font-weight: 700; }
+      .lede { margin: 0; font-size: clamp(16px, 1.5vw, 18px); line-height: 1.55; color: var(--muted); }
+      .install { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; background: var(--code); color: var(--code-ink); border-radius: 12px; font-family: var(--mono); font-size: 14px; }
+      .install code { flex: 1; overflow-x: auto; white-space: nowrap; }
+      .install code span { color: #a1a1aa; }
+      .copy { min-height: 40px; padding: 0 14px; font: 600 13px var(--font); color: var(--code); background: var(--code-ink); border: 0; border-radius: 8px; cursor: pointer; }
+      .cta { display: flex; flex-wrap: wrap; gap: 10px; }
+      .button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; font-size: 15px; font-weight: 600; text-decoration: none; border-radius: 12px; border: 1px solid var(--line); background: var(--raised); }
+      .button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+      .frameworks { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+      .frameworks li { padding: 4px 10px; font-size: 13px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; }
+      .demo { display: grid; gap: 10px; justify-items: center; }
+      .demo p { margin: 0; font-size: 12px; color: var(--muted); font-family: var(--mono); }
+      sigport-signin { --sigport-width: 26.5rem; display: block; width: 26.5rem; min-height: 32rem; }
+      sigport-signin::part(lede) { display: none; }
+
+      .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 14px clamp(16px, 4vw, 40px); font-size: 13px; color: var(--muted); }
+      .foot code { font-family: var(--mono); font-size: 12px; }
+
+      @media (max-width: 900px) {
+        main { grid-template-columns: 1fr; padding-block: 8px 24px; }
+        .demo { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="bar">
+      <a class="brand" href={`${base}/`} aria-label="sigport home">
+        <img src={`${base}/favicon.svg`} alt="" width="28" height="28" />
+        sigport
+      </a>
+      <nav aria-label="Main">
+        <ul>
+          <li><a href={docs}>Docs</a></li>
+          <li><a href={`${docs}adapters/`}>Adapters</a></li>
+          <li><a href="https://github.com/sandwichfarm/sigport">GitHub</a></li>
+        </ul>
+      </nav>
+    </header>
+
+    <main>
+      <section class="pitch" aria-labelledby="headline">
+        <p class="eyebrow">Nostr sign-in</p>
+        <h1 id="headline">One sign-in for every Nostr signer.</h1>
+        <p class="lede">
+          Browser extensions, remote signers, passkeys and wallets behind one adapter interface. Drop in the panel, or keep the logic and draw your own.
+        </p>
+        <div class="install">
+          <code id="install"><span>$</span> npm i @sigport/elements</code>
+          <button type="button" class="copy" data-copy="npm i @sigport/elements" aria-describedby="install">Copy</button>
+        </div>
+        <div class="cta">
+          <a class="button primary" href={`${docs}guide/getting-started`}>Get started</a>
+          <a class="button" href={`${docs}adapters/writing`}>Write an adapter</a>
+        </div>
+        <ul class="frameworks" aria-label="Works with">
+          {frameworks.map((name) => <li>{name}</li>)}
+        </ul>
+      </section>
+
+      <section class="demo" aria-label="Live demo">
+        <sigport-signin app-name="sigport" namespace="sigport-site" hide-footer></sigport-signin>
+        <p>Live. Nothing leaves your browser until you pick a signer.</p>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span>Free and open source · MIT</span>
+      <span>For agents: <code>npx skills add sandwichfarm/sigport</code> · <a href={`${base}/llms.txt`}>llms.txt</a></span>
+    </footer>
+
+    <script>
+      import '@sigport/elements/define';
+
+      for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
+        button.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(button.dataset.copy ?? '');
+            button.textContent = 'Copied';
+          } catch {
+            button.textContent = 'Select it';
+          }
+          setTimeout(() => (button.textContent = 'Copy'), 1600);
+        });
+      }
+
+      // WebMCP: let in-browser agents ask this page how to use sigport, where the browser supports it.
+      const context = (navigator as Navigator & { modelContext?: { provideContext?(context: unknown): void } }).modelContext;
+      context?.provideContext?.({
+        tools: [
+          {
+            name: 'sigport_quickstart',
+            description: 'How to add sigport Nostr sign-in to a web app, for a given framework.',
+            inputSchema: { type: 'object', properties: { framework: { type: 'string', enum: ['html', 'react', 'vue', 'svelte', 'solid', 'angular'] } } },
+            async execute({ framework = 'html' }: { framework?: string }) {
+              const pkg = framework === 'html' || framework === 'angular' ? '@sigport/elements' : `@sigport/${framework}`;
+              return { content: [{ type: 'text', text: `npm i ${pkg}\nDocs: https://sandwichfarm.github.io/sigport/docs/guide/frameworks\nSkills: npx skills add sandwichfarm/sigport` }] };
+            },
+          },
+        ],
+      });
+    </script>
+  </body>
+</html>
