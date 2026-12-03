@@ -1,0 +1,19 @@
+{
+  "name": "@sigport/vue",
+  "version": "0.1.0",
+  "description": "Vue bindings for sigport: useSigport() for your own UI, <SignIn> and <SignInButton> for the built-in one.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "repository": { "type": "git", "url": "git+https://github.com/sandwichfarm/sigport.git", "directory": "packages/vue" },
+  "homepage": "https://sandwichfarm.github.io/sigport/",
+  "keywords": ["nostr", "vue", "login", "nip-07", "nip-46", "passkey"],
+  "files": ["dist"],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "scripts": { "build": "tsup src/index.ts --format esm --dts --clean --external vue", "test": "vitest run --passWithNoTests", "typecheck": "tsc --noEmit" },
+  "dependencies": { "@sigport/core": "workspace:^", "@sigport/elements": "workspace:^", "applesauce-accounts": "^7.1.0" },
+  "peerDependencies": { "vue": ">=3.3" },
+  "devDependencies": { "vue": "^3.5.47" }
+}

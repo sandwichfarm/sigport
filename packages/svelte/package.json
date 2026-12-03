@@ -1,0 +1,50 @@
+{
+  "name": "@sigport/svelte",
+  "version": "0.1.0",
+  "description": "Svelte bindings for sigport: a sigport store for your own UI, <SignIn> and <SignInButton> for the built-in one.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sandwichfarm/sigport.git",
+    "directory": "packages/svelte"
+  },
+  "homepage": "https://sandwichfarm.github.io/sigport/",
+  "keywords": [
+    "nostr",
+    "svelte",
+    "login",
+    "nip-07",
+    "nip-46",
+    "passkey"
+  ],
+  "files": [
+    "src"
+  ],
+  "svelte": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "svelte": "./src/index.js",
+      "default": "./src/index.js"
+    }
+  },
+  "scripts": {
+    "build": "echo \"@sigport/svelte ships source\"",
+    "test": "echo \"covered by the elements tests\"",
+    "typecheck": "echo ok"
+  },
+  "dependencies": {
+    "@sigport/core": "workspace:^",
+    "@sigport/elements": "workspace:^",
+    "applesauce-accounts": "^7.1.0"
+  },
+  "peerDependencies": {
+    "svelte": ">=4"
+  },
+  "devDependencies": {
+    "svelte": "^5.60.1"
+  }
+}

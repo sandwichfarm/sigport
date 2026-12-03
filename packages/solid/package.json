@@ -1,0 +1,19 @@
+{
+  "name": "@sigport/solid",
+  "version": "0.1.0",
+  "description": "Solid bindings for sigport: useSigport() for your own UI, <SignIn> and <SignInButton> for the built-in one.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "repository": { "type": "git", "url": "git+https://github.com/sandwichfarm/sigport.git", "directory": "packages/solid" },
+  "homepage": "https://sandwichfarm.github.io/sigport/",
+  "keywords": ["nostr", "solid", "solidjs", "login", "nip-07", "nip-46", "passkey"],
+  "files": ["dist"],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "scripts": { "build": "tsup src/index.ts --format esm --dts --clean --external solid-js", "test": "vitest run --passWithNoTests", "typecheck": "tsc --noEmit" },
+  "dependencies": { "@sigport/core": "workspace:^", "@sigport/elements": "workspace:^", "applesauce-accounts": "^7.1.0" },
+  "peerDependencies": { "solid-js": "^1.8" },
+  "devDependencies": { "solid-js": "^1.9.20" }
+}

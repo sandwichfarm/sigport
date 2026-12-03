@@ -1,0 +1,103 @@
+import { createSigport, type Sigport, type SigportOptions, type SigportState } from '@sigport/core';
+import type { SignInDetail, SigportSignIn, Strings } from '@sigport/elements';
+import type { IAccount } from 'applesauce-accounts';
+import { defineComponent, h, inject, onMounted, onScopeDispose, provide, ref, shallowRef, watchEffect, type InjectionKey, type PropType, type ShallowRef } from 'vue';
+
+const KEY: InjectionKey<Sigport> = Symbol('sigport');
+
+/**
+ * Share one session with every component below.
+ *
+ * @example
+ * ```ts
+ * provideSigport(createSigport({ adapters: all() }));
+ * ```
+ */
+export function provideSigport(sigport: Sigport): Sigport {
+  provide(KEY, sigport);
+  return sigport;
+}
+
+/** Make a session, detect, and provide it to the components below. */
+export function createAndProvideSigport(options: SigportOptions): Sigport {
+  const sigport = provideSigport(createSigport(options));
+  onMounted(() => void sigport.detect());
+  return sigport;
+}
+
+/**
+ * The session's state as a reactive ref. Build any UI from it.
+ *
+ * @param sigport - The session; the provided one when omitted.
+ * @example
+ * ```ts
+ * const state = useSigport();
+ * // state.value.active, state.value.plan, …
+ * ```
+ */
+export function useSigport(sigport?: Sigport): Readonly<ShallowRef<SigportState>> {
+  const session = sigport ?? inject(KEY, null);
+  if (!session) throw new Error('useSigport needs a session, or provideSigport() above it.');
+  const state = shallowRef(session.getState());
+  const stop = session.subscribe((next) => (state.value = next));
+  onScopeDispose(stop);
+  return state;
+}
+
+const props = {
+  sigport: Object as PropType<Sigport>,
+  theme: { type: String as PropType<'light' | 'dark' | 'auto'>, default: 'auto' },
+  include: String,
+  exclude: String,
+  appName: String,
+  snapId: String,
+  strings: Object as PropType<Partial<Strings>>,
+  bare: Boolean,
+};
+
+function wrapper(tag: 'sigport-signin' | 'sigport-button', name: string) {
+  return defineComponent({
+    name,
+    props,
+    emits: { signin: (_account: IAccount) => true, signout: () => true },
+    setup(p, { emit }) {
+      const element = ref<SigportSignIn | null>(null);
+      const provided = inject(KEY, null);
+      onMounted(() => void import('@sigport/elements/define'));
+      watchEffect(() => {
+        const node = element.value;
+        if (!node) return;
+        const sigport = p.sigport ?? provided;
+        if (sigport) node.sigport = sigport;
+        if (p.strings) node.strings = p.strings;
+      });
+      return () =>
+        h(tag, {
+          ref: element,
+          theme: p.theme,
+          include: p.include,
+          exclude: p.exclude,
+          'app-name': p.appName,
+          'snap-id': p.snapId,
+          bare: p.bare ? '' : undefined,
+          onSigportSignin: (event: CustomEvent<SignInDetail>) => emit('signin', event.detail.account),
+          onSigportSignout: () => emit('signout'),
+        });
+    },
+  });
+}
+
+/**
+ * The built-in sign-in panel.
+ *
+ * @example
+ * ```vue
+ * <SignIn exclude="okx,onekey" app-name="My app" @signin="onSignIn" />
+ * ```
+ */
+export const SignIn = wrapper('sigport-signin', 'SigportSignIn');
+
+/** A button that opens the panel in a dialog. */
+export const SignInButton = wrapper('sigport-button', 'SigportSignInButton');
+
+export type { Sigport, SigportOptions, SigportState };
