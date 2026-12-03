@@ -56,4 +56,23 @@ describe('@sigport/react', () => {
     SigportSignIn.createDefault = original;
     root.unmount();
   });
+
+  it('with the elements already loaded, a fresh <SignIn> under a provider never makes a default session', async () => {
+    await import('@sigport/elements/define');
+    const made: unknown[] = [];
+    const original = SigportSignIn.createDefault!;
+    SigportSignIn.createDefault = (element) => (made.push(element), original(element));
+    (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = false;
+    const sigport = createSigport({ adapters: [guest()], storage: null, scope: {} as PageScope });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    root.render(createElement(SigportProvider, { sigport, children: createElement(SignIn) }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(host.querySelector('sigport-signin')).not.toBeNull();
+    expect(made).toHaveLength(0);
+    root.unmount();
+    SigportSignIn.createDefault = original;
+    (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+  });
 });
