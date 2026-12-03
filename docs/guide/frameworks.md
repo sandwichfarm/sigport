@@ -5,7 +5,7 @@ Every framework package does two things:
 1. Wraps `<sigport-signin>` and `<sigport-button>` as native components.
 2. Binds the headless store to the framework's own reactivity, for [your own UI](./headless).
 
-The wrappers register the custom elements in the browser only, so server rendering is safe.
+The React, Vue and Svelte wrappers register the custom elements in the browser only, so server rendering is safe. The Solid wrapper creates its element while rendering, so render it on the client only (in SolidStart, with `clientOnly`).
 
 ## React
 
@@ -78,11 +78,11 @@ npm i @sigport/svelte
   import { all } from '@sigport/core/all';
 
   const sigport = createSigport({ adapters: all() });
-  const state = sigportStore(sigport);
+  const session = sigportStore(sigport);
 </script>
 
-{#if $state.active}
-  <p>Signed in as {$state.active.pubkey}</p>
+{#if $session.active}
+  <p>Signed in as {$session.active.pubkey}</p>
 {:else}
   <SignIn {sigport} appName="My app" onsignin={(account) => console.log(account)} />
 {/if}

@@ -94,10 +94,12 @@ import { passkey } from '@sigport/core/adapters/passkey';
 
 all();                                     // every method
 all({ exclude: ['okx', 'onekey'] });       // all, minus some
-[extension(), remote(), passkey()];        // only these, and only these in your bundle
+[extension(), remote(), passkey()];        // only these
 ```
 
 With the elements, use attributes instead: `exclude="okx,onekey"` or `include="extension,remote,passkey"`.
+
+To keep the other adapters out of your bundle, pass the session to the panel yourself and register the elements from `@sigport/elements`, not `@sigport/elements/define` (which imports them all). [Choosing sign-in methods](https://sandwichfarm.github.io/sigport/docs/guide/choosing-methods#only-the-ones-you-name) shows how.
 
 | Adapter | Signs in with | Kind |
 |---|---|---|

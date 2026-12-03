@@ -95,7 +95,8 @@ export class SigportSignIn extends LitElement {
   declare protected switching: boolean;
 
   private unsubscribe: (() => void) | undefined;
-  private owned = false;
+  private owned: Sigport | undefined;
+  private attached: Sigport | undefined;
   private lastActive: string | null | undefined;
   private settleTimer: ReturnType<typeof setTimeout> | undefined;
   private lastScreen: SigportState['screen'] | undefined;
@@ -119,27 +120,44 @@ export class SigportSignIn extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (!this.sigport && SigportSignIn.createDefault) {
-      this.sigport = SigportSignIn.createDefault(this);
-      this.owned = true;
-    }
-    this.attach();
+    // A session assigned right after the element is added wins over the default one: see willUpdate.
+    this.requestUpdate();
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.unsubscribe?.();
     this.unsubscribe = undefined;
-    if (this.owned) this.sigport?.destroy();
+    this.attached = undefined;
+    this.dropOwned();
   }
 
-  protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has('sigport') && this.isConnected) this.attach();
+  protected override willUpdate(_changed: PropertyValues<this>): void {
+    if (!this.isConnected) return;
+    if (this.sigport && this.sigport !== this.owned) this.dropOwned();
+    if (!this.sigport && SigportSignIn.createDefault) {
+      // Nobody gave this panel a session by its first render, so it makes and owns one.
+      this.owned = this.sigport = SigportSignIn.createDefault(this);
+      this.attach();
+      return;
+    }
+    this.attach();
+  }
+
+  /** Destroy the session this element made itself, if it made one. Sessions passed in are never destroyed here. */
+  private dropOwned(): void {
+    const owned = this.owned;
+    this.owned = undefined;
+    if (!owned) return;
+    owned.destroy();
+    if (this.sigport === owned) this.sigport = undefined;
   }
 
   private attach(): void {
+    if (this.unsubscribe && this.attached === this.sigport) return;
     this.unsubscribe?.();
-    const sigport = this.sigport;
+    this.unsubscribe = undefined;
+    const sigport = (this.attached = this.sigport);
     if (!sigport) return;
     this.state = sigport.getState();
     this.lastActive = this.state.active?.id ?? null;

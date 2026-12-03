@@ -2,7 +2,7 @@ import type { IAccount } from 'applesauce-accounts';
 import { defineAdapter } from '../../define.js';
 import type { PageScope } from '../../types.js';
 import { ICONS } from '../_shared/icons.js';
-import { PasskeyAccount, configurePasskeys, createPasskeyAccount, usePasskeyAccount, type PasskeyDerivation } from './signer.js';
+import { DEFAULT_DERIVATION, PasskeyAccount, createPasskeyAccount, usePasskeyAccount, type PasskeyCredentials, type PasskeyDerivation } from './signer.js';
 
 export * from './signer.js';
 
@@ -30,6 +30,8 @@ export async function passkeyState(scope: PageScope, waitMs = 300): Promise<'rea
 export interface PasskeyOptions extends Partial<PasskeyDerivation> {
   /** The default name for a new passkey in the person's password manager. The app name by default. */
   readonly defaultName?: string;
+  /** Where passkeys are asked for. `navigator.credentials` by default; tests pass a fake. */
+  readonly credentials?: () => PasskeyCredentials;
 }
 
 /**
@@ -42,7 +44,13 @@ export interface PasskeyOptions extends Partial<PasskeyDerivation> {
  * ```
  */
 export const passkey = (options: PasskeyOptions = {}) => {
-  const { defaultName, ...derivation } = options;
+  const { defaultName, credentials: credentialsOf, ...chosen } = options;
+  const derivation: PasskeyDerivation = { salt: chosen.salt ?? DEFAULT_DERIVATION.salt, info: chosen.info ?? DEFAULT_DERIVATION.info, rpName: chosen.rpName ?? '' };
+  const credentials = (): PasskeyCredentials => credentialsOf?.() ?? globalThis.navigator.credentials;
+  // Remembered accounts restore through this class, so they keep this adapter's derivation and nobody else's.
+  const Account: typeof PasskeyAccount = class extends PasskeyAccount {
+    static override derivation = derivation;
+  };
   return defineAdapter({
     id: 'passkey',
     kind: 'passkey',
@@ -51,22 +59,26 @@ export const passkey = (options: PasskeyOptions = {}) => {
     icon: ICONS.passkey,
     links: { info: 'https://passkeys.dev/' },
     notes: { unsupported: 'Not supported here' },
-    accounts: [PasskeyAccount],
+    accounts: [Account],
     accountTypes: ['passkey'],
-    setup: ({ app }) => configurePasskeys({ rpName: app.name, ...derivation }),
     detect: ({ scope, waitMs }) => passkeyState(scope, waitMs),
     view: (app) => ({
       title: 'Passkey',
       lede: 'Your device keeps the passkey and unlocks it with your fingerprint, face, or PIN.',
       fields: [{ name: 'name', label: 'Name for a new passkey', value: defaultName ?? app.name, autocomplete: 'off' }],
       actions: [
-        { id: 'use', label: 'Use my passkey', primary: true, fields: [], run: () => usePasskeyAccount() },
-        { id: 'create', label: 'Make a new passkey', fields: ['name'], run: ({ values }) => createPasskeyAccount((values.name ?? '').trim() || defaultName || app.name) },
+        { id: 'use', label: 'Use my passkey', primary: true, fields: [], run: () => usePasskeyAccount(credentials(), derivation) },
+        {
+          id: 'create',
+          label: 'Make a new passkey',
+          fields: ['name'],
+          run: ({ values }) => createPasskeyAccount((values.name ?? '').trim() || defaultName || app.name, credentials(), { ...derivation, rpName: derivation.rpName || app.name }),
+        },
       ],
     }),
     unlock: {
       needs: (account: IAccount) => account instanceof PasskeyAccount && !account.unlocked,
-      run: (account: IAccount) => (account as PasskeyAccount).unlock(),
+      run: (account: IAccount) => (account as PasskeyAccount).unlock(credentials()),
     },
   });
 };

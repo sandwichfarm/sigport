@@ -185,13 +185,16 @@ export function createSigport(options: SigportOptions): Sigport {
   const context = (values: Readonly<Record<string, string>> = {}): ActionContext => ({ values, signal: controller.signal, scope: scope(), app });
 
   async function attempt(work: () => Promise<void>): Promise<void> {
+    // The signal of this attempt: `back()` replaces the controller, so the current one would never read as aborted.
+    const signal = controller.signal;
     set({ busy: true, error: null });
     try {
       await work();
     } catch (reason) {
-      if (!controller.signal.aborted) set({ error: describeError(reason, options.messages) });
+      // Going back stopped it: the person stopped waiting, which is not an error.
+      if (!signal.aborted) set({ error: describeError(reason, options.messages) });
     } finally {
-      set({ busy: false });
+      if (!signal.aborted) set({ busy: false });
     }
   }
 
@@ -320,6 +323,7 @@ export function createSigport(options: SigportOptions): Sigport {
       const signal = controller.signal;
       await attempt(async () => {
         const started = await pairing.start(context());
+        if (signal.aborted) return;
         set({ pairing: { uri: started.uri }, busy: false });
         const account = await started.account;
         if (!signal.aborted) await adopt(account);

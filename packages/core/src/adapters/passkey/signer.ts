@@ -26,14 +26,7 @@ export interface PasskeyDerivation {
 /** sigport's own derivation. Kernl passes its own strings to keep its users' keys. */
 export const DEFAULT_DERIVATION: PasskeyDerivation = { salt: 'sigport passkey identity v1', info: 'sigport secp256k1 key v1', rpName: 'sigport' };
 
-let derivation: PasskeyDerivation = DEFAULT_DERIVATION;
-
-/** Set how passkey secrets become keys, for every passkey account on the page. `passkey()` calls it. */
-export function configurePasskeys(next: Partial<PasskeyDerivation>): void {
-  derivation = { ...DEFAULT_DERIVATION, ...next };
-}
-
-const prfSalt = (): Uint8Array<ArrayBuffer> => sha256(utf8ToBytes(derivation.salt)) as Uint8Array<ArrayBuffer>;
+const prfSalt = (derivation: PasskeyDerivation): Uint8Array<ArrayBuffer> => sha256(utf8ToBytes(derivation.salt)) as Uint8Array<ArrayBuffer>;
 
 function base64url(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -48,8 +41,8 @@ function fromBase64url(text: string): Uint8Array<ArrayBuffer> {
  * Turn a passkey's secret into a key: HKDF to 48 bytes, then onto the curve
  * without bias (FIPS 186-5 A.2.1), so no secret is ever rejected.
  */
-function keyFromSecret(secret: Uint8Array): Uint8Array {
-  return mapHashToField(hkdf(sha256, secret, prfSalt(), utf8ToBytes(derivation.info), 48), secp256k1.Point.CURVE().n);
+export function keyFromSecret(secret: Uint8Array, derivation: PasskeyDerivation = DEFAULT_DERIVATION): Uint8Array {
+  return mapHashToField(hkdf(sha256, secret, prfSalt(derivation), utf8ToBytes(derivation.info), 48), secp256k1.Point.CURVE().n);
 }
 
 /** The secret a passkey returned with an assertion or a creation, when it returned one. */
@@ -82,15 +75,15 @@ const defaultCredentials = (): PasskeyCredentials => globalThis.navigator.creden
  * @param credentialId - The passkey to use; any of this site's passkeys when omitted.
  * @returns The passkey's id and the key its secret gives.
  */
-async function assert(credentials: PasskeyCredentials, credentialId?: string): Promise<{ credentialId: string; key: Uint8Array }> {
+async function assert(credentials: PasskeyCredentials, derivation: PasskeyDerivation, credentialId?: string): Promise<{ credentialId: string; key: Uint8Array }> {
   const allowCredentials = credentialId ? [{ type: 'public-key' as const, id: fromBase64url(credentialId) }] : [];
   const credential = await prompted(() =>
-    credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials, userVerification: 'required', extensions: { prf: { eval: { first: prfSalt() } } } } }),
+    credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials, userVerification: 'required', extensions: { prf: { eval: { first: prfSalt(derivation) } } } } }),
   );
   const passkey = credential as PublicKeyCredential;
   const secret = secretOf(passkey);
   if (!secret) throw new Error('unavailable:passkey-secret');
-  return { credentialId: base64url(new Uint8Array(passkey.rawId)), key: keyFromSecret(secret) };
+  return { credentialId: base64url(new Uint8Array(passkey.rawId)), key: keyFromSecret(secret, derivation) };
 }
 
 /**
@@ -113,6 +106,7 @@ export class PasskeySigner implements ISigner {
   constructor(
     readonly credentialId: string,
     readonly pubkey: string,
+    readonly derivation: PasskeyDerivation = DEFAULT_DERIVATION,
   ) {}
 
   /** Whether the key is in memory. */
@@ -156,7 +150,7 @@ export class PasskeySigner implements ISigner {
    * @throws `denied:passkey-cancelled`, `unavailable:passkey-secret` or `denied:passkey-mismatch`.
    */
   async unlock(credentials: PasskeyCredentials = defaultCredentials()): Promise<void> {
-    this.hold((await assert(credentials, this.credentialId)).key);
+    this.hold((await assert(credentials, this.derivation, this.credentialId)).key);
   }
 
   /**
@@ -199,6 +193,9 @@ export interface PasskeyAccountData {
 export class PasskeyAccount extends BaseAccount<PasskeySigner, PasskeyAccountData, { name?: string }> {
   static readonly type = 'passkey';
 
+  /** How remembered accounts of this class turn a passkey's secret into a key. `passkey()` makes a subclass with its own. */
+  static derivation: PasskeyDerivation = DEFAULT_DERIVATION;
+
   /** Whether the passkey was used since the page opened. */
   get unlocked(): boolean {
     return this.signer.unlocked;
@@ -229,14 +226,14 @@ export class PasskeyAccount extends BaseAccount<PasskeySigner, PasskeyAccountDat
    * @param json - What `toJSON` wrote.
    * @returns The identity.
    */
-  static fromJSON(json: SerializedAccount<PasskeyAccountData, { name?: string }>): PasskeyAccount {
-    return restoreCommonFields(new PasskeyAccount(json.pubkey, new PasskeySigner(json.signer.credentialId, json.pubkey)), json);
+  static fromJSON(this: typeof PasskeyAccount, json: SerializedAccount<PasskeyAccountData, { name?: string }>): PasskeyAccount {
+    return restoreCommonFields(new this(json.pubkey, new PasskeySigner(json.signer.credentialId, json.pubkey, this.derivation)), json);
   }
 }
 
 // The passkey's label names the passkey in a password manager, not the identity: the identity's own profile names it.
-function identityFor(credentialId: string, key: Uint8Array): PasskeyAccount {
-  const signer = new PasskeySigner(credentialId, getPublicKey(key));
+function identityFor(credentialId: string, key: Uint8Array, derivation: PasskeyDerivation): PasskeyAccount {
+  const signer = new PasskeySigner(credentialId, getPublicKey(key), derivation);
   signer.hold(key);
   return new PasskeyAccount(signer.pubkey, signer);
 }
@@ -254,7 +251,7 @@ function identityFor(credentialId: string, key: Uint8Array): PasskeyAccount {
  * await sigport.signInWith(await createPasskeyAccount('alice'));
  * ```
  */
-export async function createPasskeyAccount(name: string, credentials: PasskeyCredentials = defaultCredentials()): Promise<PasskeyAccount> {
+export async function createPasskeyAccount(name: string, credentials: PasskeyCredentials = defaultCredentials(), derivation: PasskeyDerivation = DEFAULT_DERIVATION): Promise<PasskeyAccount> {
   const created = await prompted(() =>
     credentials.create({
       publicKey: {
@@ -266,17 +263,17 @@ export async function createPasskeyAccount(name: string, credentials: PasskeyCre
           { type: 'public-key', alg: -257 },
         ],
         authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
-        extensions: { prf: { eval: { first: prfSalt() } } },
+        extensions: { prf: { eval: { first: prfSalt(derivation) } } },
       },
     }),
   );
   const passkey = created as PublicKeyCredential;
   const credentialId = base64url(new Uint8Array(passkey.rawId));
   const secret = secretOf(passkey);
-  if (secret) return identityFor(credentialId, keyFromSecret(secret));
+  if (secret) return identityFor(credentialId, keyFromSecret(secret, derivation), derivation);
   // Some authenticators turn the secret on at creation and only return it on use.
   if (!secretEnabled(passkey)) throw new Error('unavailable:passkey-secret');
-  return identityFor(credentialId, (await assert(credentials, credentialId)).key);
+  return identityFor(credentialId, (await assert(credentials, derivation, credentialId)).key, derivation);
 }
 
 /**
@@ -290,9 +287,9 @@ export async function createPasskeyAccount(name: string, credentials: PasskeyCre
  * await sigport.signInWith(await usePasskeyAccount());
  * ```
  */
-export async function usePasskeyAccount(credentials: PasskeyCredentials = defaultCredentials()): Promise<PasskeyAccount> {
-  const { credentialId, key } = await assert(credentials);
-  return identityFor(credentialId, key);
+export async function usePasskeyAccount(credentials: PasskeyCredentials = defaultCredentials(), derivation: PasskeyDerivation = DEFAULT_DERIVATION): Promise<PasskeyAccount> {
+  const { credentialId, key } = await assert(credentials, derivation);
+  return identityFor(credentialId, key, derivation);
 }
 
 /**

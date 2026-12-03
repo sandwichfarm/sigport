@@ -54,7 +54,8 @@ export class SigportButton extends LitElement {
   declare protected state: SigportState | undefined;
 
   private unsubscribe: (() => void) | undefined;
-  private owned = false;
+  private owned: Sigport | undefined;
+  private attached: Sigport | undefined;
 
   constructor() {
     super();
@@ -64,21 +65,39 @@ export class SigportButton extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (!this.sigport && SigportSignIn.createDefault) {
-      // The panel reads its configuration from an element; this one carries the same attributes.
-      this.sigport = SigportSignIn.createDefault(this as unknown as SigportSignIn);
-      this.owned = true;
-    }
-    const sigport = this.sigport;
-    if (!sigport) return;
-    this.state = sigport.getState();
-    this.unsubscribe = sigport.subscribe((state) => (this.state = state));
+    this.requestUpdate();
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.unsubscribe?.();
-    if (this.owned) this.sigport?.destroy();
+    this.unsubscribe = undefined;
+    this.attached = undefined;
+    const owned = this.owned;
+    this.owned = undefined;
+    if (owned) {
+      owned.destroy();
+      if (this.sigport === owned) this.sigport = undefined;
+    }
+  }
+
+  protected override willUpdate(): void {
+    if (!this.isConnected) return;
+    if (this.owned && this.sigport !== this.owned) {
+      this.owned.destroy();
+      this.owned = undefined;
+    }
+    if (!this.sigport && SigportSignIn.createDefault) {
+      // No session given by the first render: make one. The panel reads its configuration from an element; this one carries the same attributes.
+      this.owned = this.sigport = SigportSignIn.createDefault(this as unknown as SigportSignIn);
+    }
+    // Follow whichever session is current, including one assigned later.
+    if (this.sigport !== this.attached) {
+      this.unsubscribe?.();
+      this.attached = this.sigport;
+      this.unsubscribe = this.sigport?.subscribe((state) => (this.state = state));
+      this.state = this.sigport?.getState();
+    }
   }
 
   /** Open the panel. */

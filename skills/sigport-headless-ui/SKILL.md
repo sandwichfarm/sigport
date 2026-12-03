@@ -13,7 +13,7 @@ description: Build a fully custom Nostr sign-in UI on sigport's headless core, k
 |---|---|
 | React | `const state = useSigport(sigport)` (`@sigport/react`) |
 | Vue | `const state = useSigport(sigport)`, a shallow ref (`@sigport/vue`) |
-| Svelte | `const state = sigportStore(sigport)`, then `$state` (`@sigport/svelte`) |
+| Svelte | `const session = sigportStore(sigport)`, then `$session` (not `state`: `$state` is a Svelte 5 rune) (`@sigport/svelte`) |
 | Solid | `const state = useSigport(sigport)`, an accessor (`@sigport/solid`) |
 | Anything | `sigport.subscribe(render); render(sigport.getState())` |
 

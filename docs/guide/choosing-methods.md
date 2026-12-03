@@ -41,7 +41,7 @@ With attributes:
 <sigport-signin include="extension,remote,passkey"></sigport-signin>
 ```
 
-In code, import each adapter. Only those end up in your bundle:
+In code, import each adapter:
 
 ```ts
 import { createSigport } from '@sigport/core';
@@ -51,6 +51,21 @@ import { passkey } from '@sigport/core/adapters/passkey';
 
 const sigport = createSigport({ adapters: [extension(), remote(), passkey()] });
 ```
+
+### Keeping the rest out of your bundle
+
+`@sigport/elements/define` builds its default session from `all()`, so it brings every adapter with it. To ship only the adapters you import, register the elements from the main entry and give the panel your session:
+
+```ts
+import { SigportButton, SigportSignIn } from '@sigport/elements';
+
+customElements.define('sigport-signin', SigportSignIn);
+customElements.define('sigport-button', SigportButton);
+
+document.querySelector('sigport-signin')!.sigport = sigport;
+```
+
+The framework wrappers load `@sigport/elements/define`, so with them every adapter is bundled even when you pass a session.
 
 Then hand the session to the panel:
 
