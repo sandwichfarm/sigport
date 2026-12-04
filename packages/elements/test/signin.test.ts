@@ -64,4 +64,28 @@ describe('<sigport-signin>', () => {
     expect(element.shadowRoot!.querySelector('.pane.detail .error')?.textContent).toMatch(/not an identity/);
     element.remove();
   });
+
+  it('names every field in compact mode, where the labels are hidden', async () => {
+    const element = await mount({} as PageScope);
+    element.compact = true;
+    await element.updateComplete;
+    const checked: string[] = [];
+    for (const adapter of element.sigport!.adapters) {
+      try {
+        await element.sigport!.choose(adapter.id);
+      } catch {
+        continue;
+      }
+      await tick();
+      await element.updateComplete;
+      for (const input of element.shadowRoot!.querySelectorAll<HTMLInputElement>('.pane.detail form input')) {
+        checked.push(`${adapter.id}:${input.name}`);
+        expect(input.placeholder, `${adapter.id}:${input.name} has no visible name`).not.toBe('');
+      }
+      element.sigport!.back();
+    }
+    expect(checked).toContain('local:password');
+    expect(checked).toContain('local:confirm');
+    element.remove();
+  });
 });

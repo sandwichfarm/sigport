@@ -577,7 +577,7 @@ export class SigportSignIn extends LitElement {
                 name=${field.name}
                 type=${field.type ?? 'text'}
                 .value=${field.value ?? ''}
-                placeholder=${field.placeholder ?? ''}
+                placeholder=${field.placeholder ?? (this.compact ? field.label : '')}
                 autocomplete=${field.autocomplete ?? 'off'}
                 spellcheck="false"
             /></label>`,
