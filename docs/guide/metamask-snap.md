@@ -1,10 +1,10 @@
 # The MetaMask Snap
 
-`@sigport/nostr-snap` is a MetaMask Snap that holds a Nostr key and signs with it. sigport's `metamask` adapter talks to it, and so can any app that follows the methods below.
+`@sigport/snap` is a MetaMask Snap that holds a Nostr key and signs with it. sigport's `metamask` adapter talks to it, and so can any app that follows the methods below.
 
 ```ts
 import { metamask } from '@sigport/core/adapters/metamask';
-createSigport({ adapters: [metamask({ snapId: 'npm:@sigport/nostr-snap' })] });
+createSigport({ adapters: [metamask({ snapId: 'npm:@sigport/snap' })] });
 ```
 
 ## Where it runs today
@@ -33,10 +33,10 @@ Until then:
 Every call is `wallet_invokeSnap` on MetaMask's provider. The page first connects with `wallet_requestSnaps`, which installs the Snap if needed. The shapes are those of browser extensions (NIP-07), and keys are 64 lowercase hex characters.
 
 ```ts
-await provider.request({ method: 'wallet_requestSnaps', params: { 'npm:@sigport/nostr-snap': { version: '^0.1.0' } } });
+await provider.request({ method: 'wallet_requestSnaps', params: { 'npm:@sigport/snap': { version: '^0.1.0' } } });
 await provider.request({
   method: 'wallet_invokeSnap',
-  params: { snapId: 'npm:@sigport/nostr-snap', request: { method: 'signEvent', params: { event } } },
+  params: { snapId: 'npm:@sigport/snap', request: { method: 'signEvent', params: { event } } },
 });
 ```
 
@@ -70,7 +70,7 @@ Within a major version (before 1.0.0, the minor version), methods, parameters, r
 ## Trying it in Flask
 
 1. **Install Flask:** get MetaMask Flask from https://metamask.io/flask/, in a browser profile without release MetaMask.
-2. **Serve the Snap:** run `pnpm --filter @sigport/nostr-snap build`, then `pnpm --filter @sigport/nostr-snap serve`. It serves at `local:http://localhost:8080`.
+2. **Serve the Snap:** run `pnpm --filter @sigport/snap build`, then `pnpm --filter @sigport/snap serve`. It serves at `local:http://localhost:8080`.
 3. **Point an app at it:** use `metamask({ snapId: 'local:http://localhost:8080' })`. Flask asks to connect and install on the first sign-in.
 
 After a rebuild, remove the Snap in Flask's settings and connect again.

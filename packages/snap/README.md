@@ -1,4 +1,4 @@
-# @sigport/nostr-snap
+# @sigport/snap
 
 A MetaMask Snap that holds a Nostr key and signs with it. The key comes from the wallet's recovery phrase at the NIP-06 path, `m/44'/1237'/0'/0/0`. Any NIP-06 client shows the same identity for the same phrase.
 
@@ -6,7 +6,7 @@ sigport's `metamask` adapter uses it:
 
 ```ts
 import { metamask } from '@sigport/core/adapters/metamask';
-createSigport({ adapters: [metamask({ snapId: 'npm:@sigport/nostr-snap' })] });
+createSigport({ adapters: [metamask({ snapId: 'npm:@sigport/snap' })] });
 ```
 
 Any other app can call it directly. [The MetaMask Snap](https://sigport.dev/docs/guide/metamask-snap) documents its methods, errors and compatibility rules.
@@ -35,11 +35,11 @@ Any other app can call it directly. [The MetaMask Snap](https://sigport.dev/docs
 ## Developing
 
 ```sh
-pnpm --filter @sigport/nostr-snap build    # bundle, and write its shasum into snap.manifest.json
-pnpm --filter @sigport/nostr-snap test     # both Jest suites, against the built bundle
-pnpm --filter @sigport/nostr-snap check    # what MetaMask's allowlist review asks for
-pnpm --filter @sigport/nostr-snap serve    # serve at local:http://localhost:8080 for Flask
-pnpm --filter @sigport/nostr-snap e2e <unzipped Flask for Chrome>   # the whole flow in real Flask
+pnpm --filter @sigport/snap build    # bundle, and write its shasum into snap.manifest.json
+pnpm --filter @sigport/snap test     # both Jest suites, against the built bundle
+pnpm --filter @sigport/snap check    # what MetaMask's allowlist review asks for
+pnpm --filter @sigport/snap serve    # serve at local:http://localhost:8080 for Flask
+pnpm --filter @sigport/snap e2e <unzipped Flask for Chrome>   # the whole flow in real Flask
 ```
 
 Build `@sigport/core` before testing (`pnpm build` at the root builds both). The second suite imports its built adapter.
@@ -78,8 +78,8 @@ Verifying signatures inside Jest happens in a child Node process, because noble'
 
 1. **Version and changelog:** set the version in `package.json` and `snap.manifest.json`, and add a `CHANGELOG.md` entry.
 2. **Build:** `pnpm build` at the root. It writes the new shasum into the manifest. Commit that.
-3. **Test:** `pnpm test`, `pnpm --filter @sigport/nostr-snap check`, and the Flask run.
-4. **Publish:** `pnpm publish --access public` from `packages/snap`. Not `npm publish`: pnpm rewrites the `workspace:*` dev dependency on `@sigport/core`, and npm would ship it as written. Check that the published tarball's `snap.manifest.json` shasum matches the committed one (`npm pack @sigport/nostr-snap@<version>`).
+3. **Test:** `pnpm test`, `pnpm --filter @sigport/snap check`, and the Flask run.
+4. **Publish:** `pnpm publish --access public` from `packages/snap`. Not `npm publish`: pnpm rewrites the `workspace:*` dev dependency on `@sigport/core`, and npm would ship it as written. Check that the published tarball's `snap.manifest.json` shasum matches the committed one (`npm pack @sigport/snap@<version>`).
 5. **Allowlist:** allowlist the version. See [`allowlist/README.md`](allowlist/README.md).
 
 ## License

@@ -8,12 +8,12 @@
     "directory": "packages/snap"
   },
   "source": {
-    "shasum": "mLZ/807pJTIWgk45Vfp1nKEM40h+uAaRNlyTVztXSDo=",
+    "shasum": "Kgu8VMC4NjKJO8iuzMg7C+d3YJxGC2H3BbY6DXtZnu0=",
     "location": {
       "npm": {
         "filePath": "dist/bundle.js",
         "iconPath": "images/icon.svg",
-        "packageName": "@sigport/nostr-snap",
+        "packageName": "@sigport/snap",
         "registry": "https://registry.npmjs.org/"
       }
     }

@@ -1,13 +1,13 @@
 // Drive the built Snap in real MetaMask Flask, through sigport's own MetaMask adapter.
 //
-//   pnpm --filter @sigport/nostr-snap build
-//   pnpm --filter @sigport/nostr-snap e2e <path to an unzipped Flask build for Chrome>
+//   pnpm --filter @sigport/snap build
+//   pnpm --filter @sigport/snap e2e <path to an unzipped Flask build for Chrome>
 //
 // Get Flask from https://github.com/MetaMask/metamask-extension/releases (the
 // metamask-chrome-<version>-flask.0.zip asset; check it against SHA256SUMS). The run imports a
 // throwaway test phrase, serves the Snap at local:http://localhost:8080, connects a page to it,
 // approves installing it, signs one event, and checks the identity against NIP-06.
-// SNAP=npm:@sigport/nostr-snap runs it against the published package instead.
+// SNAP=npm:@sigport/snap runs it against the published package instead.
 // Set SHOTS=<dir> to keep a screenshot of every MetaMask window it answers.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
@@ -24,7 +24,7 @@ const here = new URL('.', import.meta.url).pathname;
 const shots = process.env.SHOTS;
 const PHRASE = 'leader monkey parrot ring guide accident before fence cannon height naive bean';
 const PASSWORD = 'correct-horse-battery';
-// Run against the published Snap with SNAP=npm:@sigport/nostr-snap; local by default.
+// Run against the published Snap with SNAP=npm:@sigport/snap; local by default.
 const SNAP = process.env.SNAP ?? 'local:http://localhost:8080';
 
 const say = (line) => process.stdout.write(`${line}\n`);
