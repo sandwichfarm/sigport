@@ -8,8 +8,10 @@ import type { IAccount } from 'applesauce-accounts';
  * - `missing`: what it needs is not in the page (an extension, a wallet).
  * - `outdated`: it is there, but too old.
  * - `unsupported`: it is there, but cannot sign this way.
+ * - `possible`: it may work, but nothing in the page shows it without asking
+ *   (a USB device not yet paired). Usable, listed behind "Other sign-in options".
  */
-export type Availability = 'ready' | 'missing' | 'outdated' | 'unsupported';
+export type Availability = 'ready' | 'missing' | 'outdated' | 'unsupported' | 'possible';
 
 /**
  * What role an adapter plays when the list is ordered. The planner ranks by

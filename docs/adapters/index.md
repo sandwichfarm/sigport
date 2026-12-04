@@ -48,13 +48,29 @@ metamask({ snapId?, logo? });
 The OneKey wallet (`window.$onekey.nostr`) and OKX Wallet (`window.okxwallet.nostr`).
 
 ```ts
-import { onekey } from '@sigport/core/adapters/onekey';
+import { onekey, onekeyUsb } from '@sigport/core/adapters/onekey';
 import { okx } from '@sigport/core/adapters/okx';
 ```
 
 - **Signing in:** one click.
 - **Checks:** every key and signature the wallet returns is verified before it is trusted.
 - **Remembering:** by public key only.
+
+### OneKey over USB
+
+Give `onekey` OneKey's SDK and the same row also reaches the device over WebUSB when OneKey's extension is not in the page. Install `@onekeyfe/hd-common-connect-sdk` yourself; it is only loaded when someone signs in this way.
+
+```ts
+onekey({ usb: { sdk: () => import('@onekeyfe/hd-common-connect-sdk') } }); // one row: extension, else USB
+onekey({ transports: ['extension'] });                                       // extension only
+[onekey({ transports: ['extension'] }), onekeyUsb({ sdk })];                 // two rows
+```
+
+- **Detection:** a device the browser already allowed makes the row ready, with no prompt. Otherwise the row waits under "Other sign-in options" as *Plug in by USB*. Without WebUSB (Safari, Firefox, phones) it is not offered.
+- **Signing in:** the browser's device chooser, then the PIN on the device. The key is NIP-06's first identity (`m/44'/1237'/0'/0/0`), so the same seed gives the same npub in any NIP-06 signer. Set `path` to use another.
+- **Signing:** every event needs a press on the device, often with the panel closed. `onPrompt` is told `'button'` while the device waits and `null` when it is done, so you can say "Confirm on your OneKey".
+- **Limits:** OneKey firmware signs events of up to 2048 bytes (`unavailable:event-too-large` otherwise) and encrypts with NIP-04 only.
+- **Testing without a device:** `env: 'emulator'` talks to OneKey's emulator bridge on `localhost:21333`.
 
 ## passkey
 

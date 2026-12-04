@@ -63,8 +63,9 @@ const NEWCOMER: readonly AdapterKind[] = ['passkey', 'look', 'create', 'remote',
  */
 export function planSignIn(detected: readonly Detected[]): Plan {
   const usable = detected.filter((entry) => entry.availability === 'ready');
-  const pinned = detected.filter((entry) => entry.kind === 'extension' && entry.availability !== 'ready').map(disabled);
-  const others = detected.filter((entry) => entry.kind !== 'extension' && entry.availability !== 'ready').map(disabled);
+  const pinned = detected.filter((entry) => entry.kind === 'extension' && entry.availability !== 'ready' && entry.availability !== 'possible').map(disabled);
+  const possible = detected.filter((entry) => entry.availability === 'possible').map((entry): PlannedOption => ({ id: entry.id, kind: entry.kind, emphasis: 'quiet', usable: true, state: 'possible' }));
+  const others = [...possible, ...detected.filter((entry) => entry.kind !== 'extension' && entry.availability !== 'ready' && entry.availability !== 'possible').map(disabled)];
   const has = (kind: AdapterKind): boolean => usable.some((entry) => entry.kind === kind);
 
   if (has('extension')) return { shown: [...ranked(usable, WITH_EXTENSION, new Set(['extension', 'remote', 'wallet'])), ...pinned], others };
