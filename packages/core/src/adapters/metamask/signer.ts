@@ -70,7 +70,7 @@ export function discoverMetaMask(scope: Eip6963Scope = globalThis, waitMs = 300)
  *
  * @example
  * ```ts
- * const signer = new SnapSigner('npm:@example/identity-snap');
+ * const signer = new SnapSigner('npm:@sigport/nostr-snap');
  * await signer.install();
  * const pubkey = await signer.getPublicKey();
  * ```
@@ -85,7 +85,7 @@ export class SnapSigner implements ISigner {
   readonly nip44: NonNullable<ISigner['nip44']>;
 
   /**
-   * @param snapId - The Snap that holds the key, such as `npm:@example/identity-snap`.
+   * @param snapId - The Snap that holds the key, such as `npm:@sigport/nostr-snap`.
    * @param resolve - Finds MetaMask; EIP-6963 discovery by default.
    */
   constructor(
@@ -111,7 +111,9 @@ export class SnapSigner implements ISigner {
 
   private async invoke(method: string, params?: Record<string, unknown>): Promise<unknown> {
     const provider = await this.wallet();
-    return provider.request({ method: 'wallet_invokeSnap', params: { snapId: this.snapId, request: { method, params } } });
+    // No `params` key at all when there are none: a Snap request must be JSON, and `undefined` is not.
+    const request = params === undefined ? { method } : { method, params };
+    return provider.request({ method: 'wallet_invokeSnap', params: { snapId: this.snapId, request } });
   }
 
   /**
@@ -160,7 +162,7 @@ export interface SnapAccountData {
  *
  * @example
  * ```ts
- * const identity = await SnapAccount.connect('npm:@example/identity-snap');
+ * const identity = await SnapAccount.connect('npm:@sigport/nostr-snap');
  * accounts.addAccount(identity);
  * ```
  */

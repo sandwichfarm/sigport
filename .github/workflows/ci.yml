@@ -17,5 +17,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - name: The Snap's committed manifest matches its build
+        run: git diff --exit-code packages/snap/snap.manifest.json
+      - run: pnpm --filter @sigport/nostr-snap check
       - run: pnpm typecheck
       - run: pnpm test

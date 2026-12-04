@@ -10,6 +10,7 @@
 - [Frameworks](https://sigport.dev/docs/guide/frameworks): React, Vue, Svelte, Solid, Angular, plain HTML
 - [Your own UI](https://sigport.dev/docs/guide/headless): the headless store and `describeRows`
 - [Theming and customizing](https://sigport.dev/docs/guide/customize): `--sigport-*` tokens, parts, strings, subclassing
+- [The MetaMask Snap](https://sigport.dev/docs/guide/metamask-snap): `@sigport/nostr-snap`, its methods, NIP-06 identity, and where it installs today
 
 ## Adapters
 

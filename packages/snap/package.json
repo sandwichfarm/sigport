@@ -1,0 +1,56 @@
+{
+  "name": "@sigport/nostr-snap",
+  "version": "0.1.0",
+  "description": "A MetaMask Snap that holds a Nostr key derived from the wallet's seed (NIP-06 path) and signs, encrypts and decrypts for Nostr apps.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sigport/sigport.git",
+    "directory": "packages/snap"
+  },
+  "homepage": "https://sigport.dev/docs/guide/metamask-snap",
+  "keywords": [
+    "nostr",
+    "metamask",
+    "snap",
+    "signer",
+    "nip-06",
+    "nip-07"
+  ],
+  "main": "./dist/bundle.js",
+  "files": [
+    "dist/",
+    "images/",
+    "snap.manifest.json"
+  ],
+  "scripts": {
+    "build": "mm-snap build",
+    "start": "mm-snap watch",
+    "serve": "mm-snap serve",
+    "test": "jest",
+    "typecheck": "tsc --noEmit",
+    "check": "node scripts/check.mjs",
+    "e2e": "esbuild e2e/page.ts --bundle --format=esm --platform=browser --outfile=e2e/dist/page.js --log-level=warning && node e2e/flask.mjs"
+  },
+  "dependencies": {
+    "@metamask/key-tree": "^11.0.0",
+    "@metamask/snaps-sdk": "13.0.0",
+    "nostr-tools": "^2.26.1"
+  },
+  "devDependencies": {
+    "@jest/globals": "^29.7.0",
+    "@metamask/snaps-cli": "^8.4.1",
+    "@metamask/snaps-jest": "^10.2.4",
+    "@sigport/core": "workspace:*",
+    "@types/jest": "^29.5.14",
+    "@types/node": "^22.7.5",
+    "esbuild": "^0.28.2",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.4.15",
+    "typescript": "~5.9.3"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}

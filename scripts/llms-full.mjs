@@ -6,7 +6,7 @@ const root = new URL('..', import.meta.url).pathname;
 const pages = [
   'guide/getting-started.md', 'guide/choosing-methods.md',
   'guide/apps.md', 'guide/frameworks.md', 'guide/headless.md', 'guide/customize.md',
-  'guide/skills.md', 'guide/kernl.md', 'adapters/index.md', 'adapters/writing.md', 'reference/api.md', 'reference/errors.md',
+  'guide/metamask-snap.md', 'guide/skills.md', 'guide/kernl.md', 'adapters/index.md', 'adapters/writing.md', 'reference/api.md', 'reference/errors.md',
 ];
 const head = readFileSync(join(root, 'site/public/llms.txt'), 'utf8');
 const body = pages

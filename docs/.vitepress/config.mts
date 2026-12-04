@@ -36,6 +36,7 @@ export default defineConfig({
           { text: 'Frameworks', link: '/guide/frameworks' },
           { text: 'Your own UI', link: '/guide/headless' },
           { text: 'Theming and customizing', link: '/guide/customize' },
+          { text: 'The MetaMask Snap', link: '/guide/metamask-snap' },
           { text: 'Agent skills', link: '/guide/skills' },
           { text: 'Coming from kernl', link: '/guide/kernl' },
         ],

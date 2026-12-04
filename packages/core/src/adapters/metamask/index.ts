@@ -7,7 +7,7 @@ export { SnapAccount, SnapSigner, discoverMetaMask, type Eip1193Provider, type E
 
 /** What `metamask()` is told. */
 export interface MetaMaskOptions {
-  /** The Snap that holds the key, such as `npm:@example/nostr-snap`. Without one, MetaMask is listed as unable to sign. */
+  /** The Snap that holds the key, such as `npm:@sigport/nostr-snap`. Without one, MetaMask is listed as unable to sign. */
   readonly snapId?: string;
   readonly logo?: string;
 }
@@ -32,7 +32,7 @@ async function metamaskState(scope: PageScope, snapId: string | undefined, waitM
  *
  * @example
  * ```ts
- * createSigport({ adapters: [metamask({ snapId: 'npm:@example/nostr-snap' })] });
+ * createSigport({ adapters: [metamask({ snapId: 'npm:@sigport/nostr-snap' })] });
  * ```
  */
 export const metamask = (options: MetaMaskOptions = {}) =>
