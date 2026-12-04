@@ -36,6 +36,14 @@ jobs:
           mkdir -p public/docs
           cp -r site/dist/. public/
           cp -r docs/.vitepress/dist/. public/docs/
+      - name: Serve docs pages at their clean URLs
+        # The docs link to /docs/guide/getting-started; Bunny serves a folder's index.html for it, not getting-started.html.
+        run: |
+          cd public/docs
+          find . -name '*.html' ! -name 'index.html' ! -name '404.html' | while read -r page; do
+            mkdir -p "${page%.html}"
+            cp "$page" "${page%.html}/index.html"
+          done
       - name: Publish to Bunny
         uses: BunnyWay/actions/deploy-site@931a74b9c45ea9f9f01435fbbf1649830e67d3b3
         with:
