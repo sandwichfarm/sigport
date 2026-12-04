@@ -11,7 +11,7 @@ import { extension } from '@sigport/core/adapters/extension';
 extension({ apps?, appsLimit?, appsMore?, label?, note? });
 ```
 
-- **Detection:** finds a `window.nostr` that isn't OneKey's or OKX's (wallets put their provider there too).
+- **Detection:** finds a `window.nostr` that isn't OneKey's or OKX Wallet's (wallets put a provider there too).
 - **Signing in:** one click.
 - **Catalog:** the row's ⓘ opens a list of extensions. When none is installed, the row itself opens it. The list includes Alby, nos2x, nos2x-fox, Keys.band, Soapbox Signer, Flamingo, frost2x (threshold signing with FROSTR) and Nostash. Only Alby can be identified once installed (`window.alby`); the others all look like `window.nostr`.
 
@@ -77,13 +77,12 @@ metamask({ snapId?, logo? });
 - **Signing in:** one click. MetaMask asks to install the Snap the first time.
 - **The Snap:** sigport's own is `npm:@sigport/snap`. It isn't the default, because release MetaMask installs it only once MetaMask allowlists it. Until then it runs in MetaMask Flask. See [The MetaMask Snap](../guide/metamask-snap).
 
-## onekey, okx
+## onekey
 
-The OneKey wallet (`window.$onekey.nostr`) and OKX Wallet (`window.okxwallet.nostr`).
+The OneKey wallet (`window.$onekey.nostr`).
 
 ```ts
 import { onekey, onekeyUsb } from '@sigport/core/adapters/onekey';
-import { okx } from '@sigport/core/adapters/okx';
 ```
 
 - **Signing in:** one click.

@@ -1,6 +1,6 @@
 # sigport
 
-> Nostr sign-in for any web app. One adapter interface for NIP-07 browser extensions, NIP-46 remote signers, passkeys, MetaMask Snaps, OKX and OneKey wallets, encrypted local keys, read-only and guest keys. Drop-in web components with React, Vue, Svelte and Solid wrappers, or a headless core for your own UI. Free and open source (MIT).
+> Nostr sign-in for any web app. One adapter interface for NIP-07 browser extensions, NIP-46 remote signers, passkeys, MetaMask Snaps and OneKey wallets, encrypted local keys, read-only and guest keys. Drop-in web components with React, Vue, Svelte and Solid wrappers, or a headless core for your own UI. Free and open source (MIT).
 
 ## Start here
 
@@ -14,7 +14,7 @@
 
 ## Adapters
 
-- [Built-in adapters](https://sigport.dev/docs/adapters/): extension, remote, metamask, onekey, okx, passkey, local, readonly, guest
+- [Built-in adapters](https://sigport.dev/docs/adapters/): extension, remote, metamask, onekey, passkey, local, readonly, guest
 - [Writing an adapter](https://sigport.dev/docs/adapters/writing): `defineAdapter({ id, kind, label, note, detect, connect | view })`
 
 ## Reference
@@ -31,7 +31,7 @@
 
 ```html
 <script type="module">import '@sigport/elements/define';</script>
-<sigport-signin app-name="My app" exclude="okx,onekey"></sigport-signin>
+<sigport-signin app-name="My app" exclude="metamask,onekey"></sigport-signin>
 ```
 
 The `sigport-signin` event's `detail.account` is an applesauce IAccount with `pubkey` and `signEvent()`.

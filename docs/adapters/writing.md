@@ -12,7 +12,6 @@ packages/core/src/adapters/
 ├── remote/      index.ts
 ├── metamask/    index.ts, signer.ts, logo.ts
 ├── onekey/      index.ts, logo.ts
-├── okx/         index.ts, logo.ts
 ├── passkey/     index.ts, signer.ts
 ├── local/       index.ts
 ├── readonly/    index.ts

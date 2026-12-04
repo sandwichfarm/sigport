@@ -54,9 +54,9 @@ Angular: import `@sigport/elements/define` in `main.ts`, add `CUSTOM_ELEMENTS_SC
 
 ## 3. Choose the sign-in methods
 
-The built-in adapter ids are `extension`, `remote`, `metamask`, `onekey`, `okx`, `passkey`, `local`, `readonly` and `guest`.
+The built-in adapter ids are `extension`, `remote`, `metamask`, `onekey`, `passkey`, `local`, `readonly` and `guest`.
 
-- **All, minus some:** use the attribute `exclude="okx,onekey"`, or `all({ exclude: ['okx', 'onekey'] })` in code.
+- **All, minus some:** use the attribute `exclude="metamask,onekey"`, or `all({ exclude: ['metamask', 'onekey'] })` in code.
 - **Exactly these:** use the attribute `include="extension,remote,passkey"`, or list the adapters yourself:
 
 ```ts

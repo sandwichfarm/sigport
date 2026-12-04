@@ -10,7 +10,7 @@ import type { Availability, Detected } from '../src/types.js';
 const KERNL_NAME: Record<string, string> = { local: 'create', guest: 'look' };
 const name = (id: string): string => KERNL_NAME[id] ?? id;
 
-function page(found: { extension: boolean; metamask: Availability; onekey: Availability; okx: Availability; passkey: Availability }): Detected[] {
+function page(found: { extension: boolean; metamask: Availability; onekey: Availability; passkey: Availability }): Detected[] {
   return all().map((adapter) => {
     const availability: Availability =
       adapter.id === 'extension' ? (found.extension ? 'ready' : 'missing') : adapter.id in found ? found[adapter.id as keyof typeof found] as Availability : 'ready';
@@ -23,29 +23,29 @@ const others = (detected: Detected[]): string => planSignIn(detected).others.map
 
 describe('sign-in options in the order a person most likely wants (kernl parity)', () => {
   it('a person with a signing extension sees the extension first', () => {
-    const detected = page({ extension: true, metamask: 'ready', onekey: 'ready', okx: 'missing', passkey: 'ready' });
+    const detected = page({ extension: true, metamask: 'ready', onekey: 'ready', passkey: 'ready' });
     expect(shown(detected)).toBe('extension:top, remote:likely, metamask:likely, onekey:likely, passkey:quiet, create:quiet, readonly:quiet, look:quiet');
-    expect(others(detected)).toBe('okx:download');
+    expect(others(detected)).toBe('');
   });
 
   it('a person with wallets and no extension sees the wallets first', () => {
-    const detected = page({ extension: false, metamask: 'ready', onekey: 'ready', okx: 'missing', passkey: 'ready' });
+    const detected = page({ extension: false, metamask: 'ready', onekey: 'ready', passkey: 'ready' });
     expect(shown(detected)).toBe('metamask:top, onekey:likely, passkey:likely, look:likely, create:quiet, remote:quiet, readonly:quiet, extension:quiet');
     const extensionRow = planSignIn(detected).shown.at(-1)!;
     expect(extensionRow.usable).toBe(false);
     expect(extensionRow.link?.kind).toBe('info');
-    expect(others(detected)).toBe('okx:download');
+    expect(others(detected)).toBe('');
   });
 
   it('a newcomer sees a passkey first', () => {
-    const detected = page({ extension: false, metamask: 'outdated', onekey: 'missing', okx: 'unsupported', passkey: 'ready' });
+    const detected = page({ extension: false, metamask: 'outdated', onekey: 'missing', passkey: 'ready' });
     expect(shown(detected)).toBe('passkey:top, look:likely, create:likely, remote:quiet, readonly:quiet, extension:quiet');
-    expect(others(detected)).toBe('metamask:download, onekey:download, okx:info');
+    expect(others(detected)).toBe('metamask:download, onekey:download');
   });
 
   it('a newcomer without passkeys starts by looking around', () => {
-    const detected = page({ extension: false, metamask: 'unsupported', onekey: 'missing', okx: 'missing', passkey: 'unsupported' });
+    const detected = page({ extension: false, metamask: 'unsupported', onekey: 'missing', passkey: 'unsupported' });
     expect(shown(detected)).toBe('look:top, create:likely, remote:quiet, readonly:quiet, extension:quiet');
-    expect(others(detected)).toBe('metamask:info, onekey:download, okx:download, passkey:info');
+    expect(others(detected)).toBe('metamask:info, onekey:download, passkey:info');
   });
 });

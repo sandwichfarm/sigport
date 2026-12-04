@@ -52,7 +52,7 @@ export interface SignInDetail {
  * @csspart row - Every row button.
  * @example
  * ```html
- * <sigport-signin exclude="okx,onekey" app-name="My app"></sigport-signin>
+ * <sigport-signin exclude="metamask,onekey" app-name="My app"></sigport-signin>
  * ```
  */
 export class SigportSignIn extends LitElement {

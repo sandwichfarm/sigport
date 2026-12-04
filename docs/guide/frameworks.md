@@ -17,7 +17,7 @@ npm i @sigport/react
 import { SignIn, SignInButton, useCreateSigport, useSigport, SigportProvider } from '@sigport/react';
 
 export function Login() {
-  return <SignIn appName="My app" exclude="okx" onSignIn={(account) => console.log(account.pubkey)} />;
+  return <SignIn appName="My app" exclude="metamask" onSignIn={(account) => console.log(account.pubkey)} />;
 }
 
 // Share one session, and read it anywhere:
@@ -48,7 +48,7 @@ npm i @sigport/vue
 import { SignIn, createAndProvideSigport, useSigport } from '@sigport/vue';
 import { all } from '@sigport/core/all';
 
-createAndProvideSigport({ adapters: all({ exclude: ['okx'] }) });
+createAndProvideSigport({ adapters: all({ exclude: ['metamask'] }) });
 const state = useSigport();
 </script>
 

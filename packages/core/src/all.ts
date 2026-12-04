@@ -3,17 +3,16 @@ import { extension, type ExtensionOptions } from './adapters/extension/index.js'
 import { guest, type GuestOptions } from './adapters/guest/index.js';
 import { local, type LocalOptions } from './adapters/local/index.js';
 import { metamask, type MetaMaskOptions } from './adapters/metamask/index.js';
-import { okx } from './adapters/okx/index.js';
 import { onekey } from './adapters/onekey/index.js';
 import { passkey, type PasskeyOptions } from './adapters/passkey/index.js';
 import { readonly } from './adapters/readonly/index.js';
 import { remote, type RemoteOptions } from './adapters/remote/index.js';
 
-export { extension, guest, local, metamask, okx, onekey, passkey, readonly, remote };
+export { extension, guest, local, metamask, onekey, passkey, readonly, remote };
 export { exportSession, isRemoteAccount } from './adapters/remote/index.js';
 
 /** The id of every built-in adapter, in the order `all()` gives them. */
-export const BUILT_IN_IDS = ['extension', 'remote', 'metamask', 'onekey', 'okx', 'passkey', 'local', 'readonly', 'guest'] as const;
+export const BUILT_IN_IDS = ['extension', 'remote', 'metamask', 'onekey', 'passkey', 'local', 'readonly', 'guest'] as const;
 
 /** A built-in adapter id. */
 export type BuiltInId = (typeof BUILT_IN_IDS)[number];
@@ -37,7 +36,7 @@ export interface AllOptions {
  *
  * @example
  * ```ts
- * createSigport({ adapters: all({ exclude: ['okx', 'onekey'], metamask: { snapId: 'npm:@sigport/snap' } }) });
+ * createSigport({ adapters: all({ exclude: ['metamask', 'onekey'], metamask: { snapId: 'npm:@sigport/snap' } }) });
  * ```
  */
 export function all(options: AllOptions = {}): Adapter[] {
@@ -46,7 +45,6 @@ export function all(options: AllOptions = {}): Adapter[] {
     remote: () => remote(options.remote),
     metamask: () => metamask(options.metamask),
     onekey: () => onekey(),
-    okx: () => okx(),
     passkey: () => passkey(options.passkey),
     local: () => local(options.local),
     readonly: () => readonly(),

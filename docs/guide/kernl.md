@@ -24,7 +24,8 @@ const sigport = createSigport({
 |---|---|
 | `PasskeyIdentity` | `PasskeyAccount` (account type `passkey`, same saved form) |
 | `SnapIdentity` | `SnapAccount` (`metamask-snap`) |
-| `OneKeyIdentity`, `OkxIdentity` | `OneKeyAccount` (`onekey`), `OkxAccount` (`okx`) |
+| `OneKeyIdentity` | `OneKeyAccount` (`onekey`) |
+| `OkxIdentity` | Removed: OKX Wallet's Nostr key is for the Nostr Assets Protocol, not NIP-07 signing for Nostr apps |
 | `createThrowawayIdentity` | `createThrowawayAccount` (`throwaway`) |
 | `detectSignIn` + `planSignIn` | each adapter's `detect` + `planSignIn` |
 | method `create` / `look` | adapter `local` / `guest` (kinds `create` / `look`) |
