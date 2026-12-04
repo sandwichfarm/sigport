@@ -879,15 +879,49 @@ extension({ apps?, appsLimit?, appsMore?, label?, note? });
 A signer on another device ([NIP-46](https://github.com/nostr-protocol/nips/blob/master/46.md)).
 
 ```ts
-import { remote, DEFAULT_PAIRING_RELAYS } from '@sigport/core/adapters/remote';
-remote({ relays?, dropAfterMs?, pool?, apps?, appsLimit?, appsMore?, autoPairing?, scheme?, label?, note? });
+import { remote, exportSession, isRemoteAccount, DEFAULT_PAIRING_RELAYS } from '@sigport/core/adapters/remote';
+remote({ relays?, dropAfterMs?, pool?, permissions?, kinds?, apps?, appsLimit?, appsMore?, autoPairing?, scheme?, label?, note? });
 ```
 
 - **Signing in:** show a `nostrconnect://` QR code and wait for the signer to accept, or paste the `bunker://` code the signer gives.
 - **`relays`:** where the pairing code asks the signer to answer, tried in order. sigport checks each before showing a code and uses the first that answers. Defaults to `DEFAULT_PAIRING_RELAYS`. The person can change them; see [Pairing relays](../guide/apps#pairing-relays).
 - **`dropAfterMs`:** if the relay stays disconnected this long while the code is shown, a new code is made on the next relay. 5000 by default.
 - **`pool`:** an applesauce `RelayPool` to share. A new one is made otherwise.
+- **`permissions`:** [NIP-46 permissions](https://github.com/nostr-protocol/nips/blob/master/46.md#permissions) to ask the signer for, such as `sign_event:1` or `nip44_encrypt`. None by default, so the signer decides.
+- **`kinds`:** event kinds to ask permission to sign, added to `permissions`. `kinds: [1, 30023]` asks for `get_public_key`, `sign_event:1` and `sign_event:30023`. Both options apply to the pairing code (as its `perms`) and to a pasted `bunker://` code (with the `connect` request).
 - **Catalog:** shown under the form. It includes Amber, Primal, Aegis, Clave, Nsec.app and Keycast.
+
+### Signing from a server
+
+An app that posts for someone after they close the browser (scheduled posts, a bot, a background worker) can pair in the browser with sigport, then hand the session to its server once:
+
+```ts
+import { createSigport } from '@sigport/core';
+import { remote, exportSession, isRemoteAccount } from '@sigport/core/adapters/remote';
+
+const sigport = createSigport({
+  adapters: [remote({ kinds: [1, 30023] })],
+  storage: null, // the server keeps the session; the browser doesn't need to
+});
+
+// subscribe() runs on every change, so send each session once.
+let sent: string | undefined;
+sigport.subscribe(({ active }) => {
+  if (!isRemoteAccount(active) || active.pubkey === sent) return;
+  sent = active.pubkey;
+  void fetch('/api/session', { method: 'POST', body: exportSession(active) });
+});
+```
+
+```ts
+// On the server
+import { NostrConnectSigner } from 'applesauce-signers';
+const signer = await NostrConnectSigner.fromNbunksec(nbunksec, { pool });
+```
+
+- **`exportSession(account)`:** the session as an `nbunksec`. It throws `invalid:not-remote-account` for any other account. `isRemoteAccount(account)` tells you first.
+- **The `nbunksec` is a secret.** It holds the client key the signer trusts, so anyone with it can ask the signer to sign. Send it over HTTPS only, and store it like a password.
+- **Use `storage: null`** (or a `StorageLike` you control) when the session goes to a server. Otherwise the same client key also stays in `localStorage`, at `sigport:accounts:v1`.
 
 ## metamask
 
@@ -907,13 +941,29 @@ metamask({ snapId?, logo? });
 The OneKey wallet (`window.$onekey.nostr`) and OKX Wallet (`window.okxwallet.nostr`).
 
 ```ts
-import { onekey } from '@sigport/core/adapters/onekey';
+import { onekey, onekeyUsb } from '@sigport/core/adapters/onekey';
 import { okx } from '@sigport/core/adapters/okx';
 ```
 
 - **Signing in:** one click.
 - **Checks:** every key and signature the wallet returns is verified before it is trusted.
 - **Remembering:** by public key only.
+
+### OneKey over USB
+
+Give `onekey` OneKey's SDK and the same row also reaches the device over WebUSB when OneKey's extension is not in the page. Install `@onekeyfe/hd-common-connect-sdk` yourself; it is only loaded when someone signs in this way.
+
+```ts
+onekey({ usb: { sdk: () => import('@onekeyfe/hd-common-connect-sdk') } }); // one row: extension, else USB
+onekey({ transports: ['extension'] });                                       // extension only
+[onekey({ transports: ['extension'] }), onekeyUsb({ sdk })];                 // two rows
+```
+
+- **Detection:** a device the browser already allowed makes the row ready, with no prompt. Otherwise the row waits under "Other sign-in options" as *Plug in by USB*. Without WebUSB (Safari, Firefox, phones) it is not offered.
+- **Signing in:** the browser's device chooser, then the PIN on the device. The key is NIP-06's first identity (`m/44'/1237'/0'/0/0`), so the same seed gives the same npub in any NIP-06 signer. Set `path` to use another.
+- **Signing:** every event needs a press on the device, often with the panel closed. `onPrompt` is told `'button'` while the device waits and `null` when it is done, so you can say "Confirm on your OneKey".
+- **Limits:** OneKey firmware signs events of up to 2048 bytes (`unavailable:event-too-large` otherwise) and encrypts with NIP-04 only.
+- **Testing without a device:** `env: 'emulator'` talks to OneKey's emulator bridge on `localhost:21333`.
 
 ## passkey
 

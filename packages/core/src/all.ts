@@ -10,6 +10,7 @@ import { readonly } from './adapters/readonly/index.js';
 import { remote, type RemoteOptions } from './adapters/remote/index.js';
 
 export { extension, guest, local, metamask, okx, onekey, passkey, readonly, remote };
+export { exportSession, isRemoteAccount } from './adapters/remote/index.js';
 
 /** The id of every built-in adapter, in the order `all()` gives them. */
 export const BUILT_IN_IDS = ['extension', 'remote', 'metamask', 'onekey', 'okx', 'passkey', 'local', 'readonly', 'guest'] as const;
