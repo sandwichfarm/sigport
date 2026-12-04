@@ -36,7 +36,7 @@ Nothing touches the page until `detect()` runs, so a session is safe to create d
 | `openCatalog(id)` | Opens an adapter's list of apps |
 | `back()` | Back to the list; stops pairing |
 | `run(actionId, values)` | Runs an action of the open view |
-| `startPairing()` | Shows the open view's pairing code and waits for the signer |
+| `startPairing()` | Shows the open view's pairing code and waits for the signer. Opening a view starts it unless its `pairing.auto` is `false` |
 | `signInWith(account)` | Signs in with an account made elsewhere |
 | `resume(account)` | Signs in with a remembered account, unlocking it if needed |
 | `signOut()` | Signs out; the account stays remembered |
@@ -55,7 +55,7 @@ Nothing touches the page until `detect()` runs, so a session is safe to create d
 | `availability` | `Record<id, 'ready' \| 'missing' \| 'outdated' \| 'unsupported'>` |
 | `installed` | `Record<id, string[]>`: catalog apps found in the page |
 | `screen` | `{ name: 'list' } \| { name: 'view', adapter } \| { name: 'catalog', adapter } \| { name: 'unlock', adapter, account }` |
-| `pairing` | `{ uri } \| null` |
+| `pairing` | `{ uri: string \| null } \| null`: `uri` is `null` while the code is being made |
 | `busy` | `boolean` |
 | `error` | `string \| null`, in plain words |
 | `accounts` | remembered `IAccount[]`, throwaways excluded |
@@ -88,7 +88,7 @@ The ranking, as a pure function.
 |---|---|
 | `describeRows(sigport, state)` | `{ shown: Row[], others: Row[] }` ready to draw |
 | `describeRow(sigport, option, state)` | One `Row` |
-| `describeCatalog(sigport, id, state)` | An adapter's apps, installed ones first |
+| `describeCatalog(sigport, id, state, { limit?, expanded? })` | An adapter's apps, installed ones first: `{ shown, hidden, more? }` |
 | `describeAccount(account)` | `{ name, via }` |
 | `describeError(reason, messages?)` | A sentence |
 
@@ -113,4 +113,4 @@ The ranking, as a pure function.
 
 `@sigport/elements/define` registers `<sigport-signin>` and `<sigport-button>` with every built-in adapter.
 
-Attributes: `app-name`, `include`, `exclude`, `snap-id`, `relays`, `namespace`, `theme`, `bare`, `hide-footer`. Properties: `sigport`, `strings`. Events: `sigport-signin` (`detail.account`), `sigport-signout`.
+Attributes: `app-name`, `include`, `exclude`, `snap-id`, `relays`, `namespace`, `theme`, `bare`, `hide-footer`, `hide-apps`, `apps-limit`, `apps-more`, `manual-pairing`. Properties: `sigport`, `strings`. Events: `sigport-signin` (`detail.account`), `sigport-signout`.

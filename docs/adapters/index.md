@@ -7,21 +7,21 @@ Each adapter is a folder in [`packages/core/src/adapters/`](https://github.com/s
 A browser extension that signs for pages ([NIP-07](https://github.com/nostr-protocol/nips/blob/master/07.md)).
 
 ```ts
-import { extension, EXTENSIONS } from '@sigport/core/adapters/extension';
-extension({ catalog?, label?, note? });
+import { extension } from '@sigport/core/adapters/extension';
+extension({ apps?, appsLimit?, appsMore?, label?, note? });
 ```
 
 - **Detection:** finds a `window.nostr` that isn't OneKey's or OKX's (wallets put their provider there too).
 - **Signing in:** one click.
-- **Catalog:** the row's ⓘ opens a list of extensions. When none is installed, the row itself opens it. The list includes Alby, nos2x, nos2x-fox, Keys.band, Soapbox Signer, Flamingo and Nostash. Only Alby can be identified once installed (`window.alby`); the others all look like `window.nostr`.
+- **Catalog:** the row's ⓘ opens a list of extensions. When none is installed, the row itself opens it. The list includes Alby, nos2x, nos2x-fox, Keys.band, Soapbox Signer, Flamingo, frost2x (threshold signing with FROSTR) and Nostash. Only Alby can be identified once installed (`window.alby`); the others all look like `window.nostr`.
 
 ## remote
 
 A signer on another device ([NIP-46](https://github.com/nostr-protocol/nips/blob/master/46.md)).
 
 ```ts
-import { remote, SIGNER_APPS, DEFAULT_PAIRING_RELAYS } from '@sigport/core/adapters/remote';
-remote({ relays?, pool?, catalog?, scheme?, label?, note? });
+import { remote, DEFAULT_PAIRING_RELAYS } from '@sigport/core/adapters/remote';
+remote({ relays?, pool?, apps?, appsLimit?, appsMore?, autoPairing?, scheme?, label?, note? });
 ```
 
 - **Signing in:** show a `nostrconnect://` QR code and wait for the signer to accept, or paste the `bunker://` code the signer gives.

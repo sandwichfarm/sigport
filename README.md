@@ -99,6 +99,8 @@ all({ exclude: ['okx', 'onekey'] });       // all, minus some
 
 With the elements, use attributes instead: `exclude="okx,onekey"` or `include="extension,remote,passkey"`.
 
+The extension and signer app lists are JSON files in [`@sigport/apps`](packages/apps). Hide them (`hide-apps`), show a few before "Show more" (`apps-limit="3"`), or edit them per app with `apps`. The remote signer shows its QR code as soon as it opens; `manual-pairing` waits for a click instead. See [Apps and pairing](https://sigport.dev/docs/guide/apps).
+
 To keep the other adapters out of your bundle, pass the session to the panel yourself and register the elements from `@sigport/elements`, not `@sigport/elements/define` (which imports them all). [Choosing sign-in methods](https://sigport.dev/docs/guide/choosing-methods#only-the-ones-you-name) shows how.
 
 | Adapter | Signs in with | Kind |
@@ -122,7 +124,7 @@ Every adapter is a folder in `packages/core/src/adapters/`:
 ```
 packages/core/src/adapters/
 ├── _shared/      helpers, not an adapter
-├── extension/    index.ts, catalog.ts
+├── extension/    index.ts
 ├── guest/        index.ts
 ├── local/        index.ts
 ├── metamask/     index.ts, logo.ts, signer.ts
@@ -130,7 +132,7 @@ packages/core/src/adapters/
 ├── onekey/       index.ts, logo.ts
 ├── passkey/      index.ts, signer.ts
 ├── readonly/     index.ts
-└── remote/       index.ts, catalog.ts
+└── remote/       index.ts
 ```
 
 An adapter is one object:
@@ -150,7 +152,7 @@ export const myWallet = () =>
 ```
 
 - **Needs a form or a QR code?** Describe it as a `view` (fields, actions, pairing), and the panel draws it.
-- **Has apps people can install?** Give it a `catalog`, and the row gets a square that opens the list.
+- **Has apps people can install?** Give it a `catalog`, and the row gets a square that opens the list. The built-in lists are JSON in [`@sigport/apps`](packages/apps), versioned on their own.
 
 The full contract is in [Writing an adapter](https://sigport.dev/docs/adapters/writing).
 
@@ -158,12 +160,14 @@ The full contract is in [Writing an adapter](https://sigport.dev/docs/adapters/w
 
 ```mermaid
 graph TD
+    apps["@sigport/apps<br/>extension and signer lists"]
     core["@sigport/core<br/>adapters, ranking, store"]
     elements["@sigport/elements<br/>&lt;sigport-signin&gt; &lt;sigport-button&gt;"]
     react["@sigport/react"]
     vue["@sigport/vue"]
     svelte["@sigport/svelte"]
     solid["@sigport/solid"]
+    core --> apps
     elements --> core
     react --> elements
     vue --> elements
@@ -174,6 +178,7 @@ graph TD
 | Package | What it is |
 |---|---|
 | [`@sigport/core`](packages/core) | Headless: adapters, `createSigport`, `planSignIn`, presentation helpers |
+| [`@sigport/apps`](packages/apps) | The extension and signer app lists, as JSON, released on their own |
 | [`@sigport/elements`](packages/elements) | The panel and the button, as web components, in the Graphite theme |
 | [`@sigport/react`](packages/react) | `<SignIn>`, `<SignInButton>`, `useSigport`, `SigportProvider` |
 | [`@sigport/vue`](packages/vue) | `<SignIn>`, `<SignInButton>`, `useSigport`, `provideSigport` |
@@ -204,6 +209,7 @@ sigport/
 ├── examples/
 │   └── vanilla/      plain HTML example
 ├── packages/
+│   ├── apps/         @sigport/apps
 │   ├── core/         @sigport/core
 │   ├── elements/     @sigport/elements
 │   ├── react/        @sigport/react
@@ -223,6 +229,7 @@ sigport/
 |---|---|
 | [Getting started](https://sigport.dev/docs/guide/getting-started) | Install, add the panel, get the account |
 | [Choosing sign-in methods](https://sigport.dev/docs/guide/choosing-methods) | Include, exclude, options per adapter, ordering |
+| [Apps and pairing](https://sigport.dev/docs/guide/apps) | The extension and signer lists, show more, the QR code |
 | [Frameworks](https://sigport.dev/docs/guide/frameworks) | React, Vue, Svelte, Solid, Angular, HTML |
 | [Your own UI](https://sigport.dev/docs/guide/headless) | The headless store and the presentation helpers |
 | [Theming and customizing](https://sigport.dev/docs/guide/customize) | Tokens, parts, words, subclassing |

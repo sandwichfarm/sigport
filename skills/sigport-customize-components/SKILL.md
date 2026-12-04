@@ -27,6 +27,8 @@ sigport-signin, sigport-button {
 - **Dark mode:** `theme="auto"` (the default) follows the system. `theme="dark"` or `theme="light"` forces one. To restyle dark mode, set the tokens under `sigport-signin[theme='dark']`.
 - **No card chrome:** the `bare` attribute removes it, so the panel sits inside your own card or modal.
 - **Hide "Secured by sigport":** `hide-footer`.
+- **App lists:** `hide-apps` hides the extension and signer app lists, `apps-limit="3"` shows three before a `Show more` button, `apps-more="Show {count} more"` sets its words.
+- **Pairing code:** shown as soon as the remote signer opens. `manual-pairing` waits for a click instead.
 
 ## 2. CSS parts
 
@@ -48,14 +50,15 @@ Set `element.strings = { title: 'Log in to Acme', lede: '…', others: 'More way
 Adapters carry their own label, note and app list. Pass options when you build them:
 
 ```ts
-import { EXTENSIONS, extension } from '@sigport/core/adapters/extension';
-import { SIGNER_APPS, remote } from '@sigport/core/adapters/remote';
+import { editApps, extensions, signers } from '@sigport/apps';
+import { extension } from '@sigport/core/adapters/extension';
+import { remote } from '@sigport/core/adapters/remote';
 import { guest } from '@sigport/core/adapters/guest';
 
 createSigport({
   adapters: [
-    extension({ catalog: [...EXTENSIONS, { id: 'mine', name: 'My Signer', platforms: 'Chrome', href: 'https://…', link: 'download' }] }),
-    remote({ catalog: SIGNER_APPS.filter((app) => app.id !== 'keycast'), relays: ['wss://relay.example'] }),
+    extension({ apps: [...extensions, { id: 'mine', name: 'My Signer', platforms: 'Chrome', href: 'https://…', link: 'download' }] }),
+    remote({ apps: editApps(signers, { remove: ['keycast'] }), appsLimit: 3, autoPairing: true, relays: ['wss://relay.example'] }),
     guest({ label: 'Try the demo', note: 'Nothing is saved' }),
   ],
 });

@@ -84,7 +84,7 @@ view: (app) => ({
 
 ## Catalog: the "get one" list
 
-`catalog: CatalogApp[]` lists apps that provide the method. Each entry has `id`, `name`, `platforms`, `href`, `link: 'download' | 'open'`, and optionally `logo` and `detect(scope)`. With a catalog:
+`catalog: CatalogApp[]` lists apps that provide the method (`catalogLimit` and `catalogMore` set how many show before `Show more`). Lists for everyone belong as JSON in `packages/apps`. Each entry has `id`, `name`, `platforms`, `href`, `link: 'download' | 'open'`, and optionally `logo` and `detect: { global: 'name' }` (installed when `window[name]` is set). With a catalog:
 
 - A usable one-click row gets an ⓘ square that slides to the list.
 - A missing row opens the list.

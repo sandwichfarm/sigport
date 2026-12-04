@@ -90,18 +90,36 @@ export interface CatalogRow extends CatalogApp {
   readonly installed: boolean;
 }
 
+/** An adapter's apps, split at its limit. */
+export interface CatalogRows {
+  /** The apps to list now: installed ones first. */
+  readonly shown: readonly CatalogRow[];
+  /** The apps behind `Show more`. Empty when there is no limit, or when expanded. */
+  readonly hidden: readonly CatalogRow[];
+  /** The adapter's own words for the `Show more` button, if it has any. `{count}` is the number hidden. */
+  readonly more?: string;
+}
+
 /**
- * An adapter's apps, the installed ones first.
+ * An adapter's apps, the installed ones first, split at the adapter's
+ * `catalogLimit` (or `options.limit`). An installed app is never hidden.
  *
  * @example
  * ```ts
- * describeCatalog(sigport, 'extension', state); // [{ name: 'Alby', installed: true, … }, …]
+ * const { shown, hidden } = describeCatalog(sigport, 'remote', state, { limit: 3 });
+ * // shown: Amber, Primal, Aegis. hidden: Clave, Nsec.app, Keycast.
  * ```
  */
-export function describeCatalog(sigport: Sigport, adapterId: string, state: SigportState): CatalogRow[] {
+export function describeCatalog(sigport: Sigport, adapterId: string, state: SigportState, options: { readonly limit?: number; readonly expanded?: boolean } = {}): CatalogRows {
+  const adapter = sigport.adapter(adapterId);
   const installed = new Set(state.installed[adapterId] ?? []);
-  const rows = (sigport.adapter(adapterId)?.catalog ?? []).map((app) => ({ ...app, installed: installed.has(app.id) }));
-  return [...rows.filter((row) => row.installed), ...rows.filter((row) => !row.installed)];
+  const rows = (adapter?.catalog ?? []).map((app) => ({ ...app, installed: installed.has(app.id) }));
+  const sorted = [...rows.filter((row) => row.installed), ...rows.filter((row) => !row.installed)];
+  const limit = options.limit ?? adapter?.catalogLimit;
+  const cut = options.expanded || limit === undefined ? sorted.length : Math.max(limit, installed.size);
+  // Hiding only one app would take as much room as showing it.
+  const shownCount = sorted.length - cut <= 1 ? sorted.length : cut;
+  return { shown: sorted.slice(0, shownCount), hidden: sorted.slice(shownCount), ...(adapter?.catalogMore ? { more: adapter.catalogMore } : {}) };
 }
 
 const TYPE_NAMES: Readonly<Record<string, string>> = {

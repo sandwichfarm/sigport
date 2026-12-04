@@ -73,6 +73,14 @@ export interface SignInProps {
   readonly exclude?: string;
   readonly appName?: string;
   readonly snapId?: string;
+  /** Hide the lists of extensions and signer apps. */
+  readonly hideApps?: boolean;
+  /** How many apps to list before `Show more`. */
+  readonly appsLimit?: number;
+  /** The words on the `Show more` button. `{count}` is the number hidden. */
+  readonly appsMore?: string;
+  /** Wait for a click before showing the remote signer's pairing code. */
+  readonly manualPairing?: boolean;
   readonly strings?: Partial<Strings>;
   readonly bare?: boolean;
   readonly className?: string;
@@ -112,6 +120,10 @@ function useElement(tag: 'sigport-signin' | 'sigport-button', props: SignInProps
     ...(props.exclude ? { exclude: props.exclude } : {}),
     ...(props.appName ? { 'app-name': props.appName } : {}),
     ...(props.snapId ? { 'snap-id': props.snapId } : {}),
+    ...(props.hideApps ? { 'hide-apps': '' } : {}),
+    ...(props.appsLimit !== undefined ? { 'apps-limit': String(props.appsLimit) } : {}),
+    ...(props.appsMore ? { 'apps-more': props.appsMore } : {}),
+    ...(props.manualPairing ? { 'manual-pairing': '' } : {}),
     ...(props.bare ? { bare: '' } : {}),
     ...(props.className ? { class: props.className } : {}),
   });

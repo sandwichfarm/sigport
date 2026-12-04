@@ -35,6 +35,7 @@ sigport-button {
 
 - `bare` drops the card's background, border and radius, so the panel sits inside your modal.
 - `hide-footer` removes "Secured by sigport".
+- `hide-apps`, `apps-limit` and `apps-more` control the extension and signer app lists, and `manual-pairing` waits for a click before showing the QR code. See [Apps and pairing](./apps).
 
 ## Parts
 
@@ -60,12 +61,13 @@ Every key is in `DEFAULT_STRINGS` from `@sigport/elements`. Error sentences come
 Adapters carry their own words and catalogs. Pass options, or spread and override:
 
 ```ts
-import { EXTENSIONS, extension } from '@sigport/core/adapters/extension';
+import { extensions } from '@sigport/apps';
+import { extension } from '@sigport/core/adapters/extension';
 import { passkey } from '@sigport/core/adapters/passkey';
 
 createSigport({
   adapters: [
-    extension({ catalog: [...EXTENSIONS, { id: 'mine', name: 'My Signer', platforms: 'Chrome', href: 'https://example.com', link: 'download' }] }),
+    extension({ apps: [...extensions, { id: 'mine', name: 'My Signer', platforms: 'Chrome', href: 'https://example.com', link: 'download' }] }),
     { ...passkey(), label: 'Face ID or fingerprint' },
   ],
 });

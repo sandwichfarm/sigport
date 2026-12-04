@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "outDir": "dist", "resolveJsonModule": true },
+  "include": ["src", "test", "*.json"],
+  "exclude": ["package.json", "tsconfig.json"]
+}

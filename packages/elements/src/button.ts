@@ -39,6 +39,10 @@ export class SigportButton extends LitElement {
     snapId: { attribute: 'snap-id' },
     relays: {},
     namespace: {},
+    hideApps: { type: Boolean, attribute: 'hide-apps' },
+    appsLimit: { type: Number, attribute: 'apps-limit' },
+    appsMore: { attribute: 'apps-more' },
+    manualPairing: { type: Boolean, attribute: 'manual-pairing' },
     state: { state: true },
   };
 
@@ -51,6 +55,10 @@ export class SigportButton extends LitElement {
   declare snapId: string | undefined;
   declare relays: string | undefined;
   declare namespace: string | undefined;
+  declare hideApps: boolean;
+  declare appsLimit: number | undefined;
+  declare appsMore: string | undefined;
+  declare manualPairing: boolean;
   declare protected state: SigportState | undefined;
 
   private unsubscribe: (() => void) | undefined;
@@ -61,6 +69,8 @@ export class SigportButton extends LitElement {
     super();
     this.strings = {};
     this.theme = 'auto';
+    this.hideApps = false;
+    this.manualPairing = false;
   }
 
   override connectedCallback(): void {
@@ -122,7 +132,7 @@ export class SigportButton extends LitElement {
         <div class="wrap">
           <button type="button" class="close" aria-label=${t.close} @click=${() => this.close()}>${icon(PATHS.close)}</button>
           ${this.sigport
-            ? html`<sigport-signin .sigport=${this.sigport} .strings=${this.strings} theme=${this.theme} @sigport-signin=${() => this.close()}></sigport-signin>`
+            ? html`<sigport-signin .sigport=${this.sigport} .strings=${this.strings} theme=${this.theme} ?hide-apps=${this.hideApps} .appsLimit=${this.appsLimit} .appsMore=${this.appsMore} @sigport-signin=${() => this.close()}></sigport-signin>`
             : nothing}
         </div>
       </dialog>

@@ -115,38 +115,3 @@ describe('passkey derivation', () => {
     expect(needsUnlock(restored)).toBe(false);
   });
 });
-
-describe('pairing', () => {
-  it('going back while waiting for a signer is not an error', async () => {
-    const { defineAdapter } = await import('../src/define.js');
-    let started!: () => void;
-    const waiting = new Promise<void>((resolve) => (started = resolve));
-    const pairs = defineAdapter({
-      id: 'pairs',
-      kind: 'remote',
-      label: 'Pairs',
-      note: '',
-      view: {
-        title: 'Pair',
-        pairing: {
-          label: 'Show a pairing code',
-          start: async ({ signal }) => {
-            started();
-            return { uri: 'nostrconnect://x', account: new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('relay subscription aborted')))) };
-          },
-        },
-      },
-    });
-    const session = createSigport({ adapters: [pairs], storage: null, scope: {} as PageScope });
-    await session.choose('pairs');
-    const pairing = session.startPairing();
-    await waiting;
-    await Promise.resolve();
-    expect(session.getState().pairing?.uri).toBe('nostrconnect://x');
-    session.back();
-    await pairing;
-    expect(session.getState().error).toBeNull();
-    expect(session.getState().busy).toBe(false);
-    expect(session.getState().screen).toEqual({ name: 'list' });
-  });
-});

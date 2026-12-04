@@ -6,4 +6,6 @@ export { createAccounts, SafeAccountManager, PLAINTEXT_KEY_ACCOUNT_TYPES, type S
 export { checkedWalletEvent, checkedWalletKey, restoreCommonFields, WalletProviderSigner, providerState, type WalletNostrProvider } from './adapters/_shared/wallet.js';
 export { ICONS } from './adapters/_shared/icons.js';
 export type * from './types.js';
-export { describeRow, describeRows, describeCatalog, describeAccount, type Row, type Side, type CatalogRow } from './present.js';
+export { describeRow, describeRows, describeCatalog, describeAccount, type Row, type Side, type CatalogRow, type CatalogRows } from './present.js';
+export { extensions, signers, editApps, type App, type AppChanges } from '@sigport/apps';
+export type { AppsOption, AppsOptions } from './adapters/_shared/apps.js';
