@@ -3,6 +3,7 @@
 #
 #   ./scripts/publish-initial.sh            # check everything, pack each package, publish nothing
 #   ./scripts/publish-initial.sh --publish  # log in if needed, then publish what isn't on npm yet
+#   ONLY="apps core" ./scripts/publish-initial.sh --publish   # just these (folder names under packages/)
 #
 # npm asks for your 2FA as each package publishes. A package already on npm at its
 # version is skipped, so a run cut short can simply be run again. Once they're all up,
@@ -13,12 +14,18 @@ cd "$(dirname "$0")/.."
 publish=false
 [[ "${1:-}" == "--publish" ]] && publish=true
 
-# Dependencies before dependents: apps → core → elements → the bindings; the Snap stands alone.
-PACKAGES=(apps core elements react vue svelte solid snap)
-REGISTRY=https://registry.npmjs.org/
-
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 fail() { printf '\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
+
+# Dependencies before dependents: apps → core → elements → the bindings; the Snap stands alone.
+PACKAGES=(apps core elements react vue svelte solid snap)
+if [[ -n "${ONLY:-}" ]]; then
+  read -r -a only <<<"$ONLY"
+  for dir in "${only[@]}"; do [[ -d "packages/$dir" ]] || fail "ONLY names packages/$dir, which doesn't exist."; done
+  PACKAGES=("${only[@]}")
+fi
+REGISTRY=https://registry.npmjs.org/
+
 
 say "Checking the tree"
 branch=${BRANCH:-main}  # BRANCH=<name> only to try the dry run from another branch
