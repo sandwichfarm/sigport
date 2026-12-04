@@ -8,8 +8,8 @@ To add one to sigport itself, create `packages/core/src/adapters/<id>/index.ts`:
 
 ```
 packages/core/src/adapters/
-├── extension/   index.ts, catalog.ts
-├── remote/      index.ts, catalog.ts
+├── extension/   index.ts
+├── remote/      index.ts
 ├── metamask/    index.ts, signer.ts, logo.ts
 ├── onekey/      index.ts, logo.ts
 ├── okx/         index.ts, logo.ts
@@ -63,6 +63,8 @@ createSigport({ adapters: [...all(), myWallet()] });
 | `connect` | | One click: returns an applesauce `IAccount` |
 | `view` | | A form or pairing code (below) |
 | `catalog` | | Apps that provide it (below) |
+| `catalogLimit` | | How many apps to list before `Show more` |
+| `catalogMore` | | The words on that button; `{count}` is the number hidden |
 | `accounts` | | Account classes to restore remembered accounts |
 | `unlock` | | How a remembered account is unlocked |
 | `setup` | | Runs once per session: global setup such as a relay pool |
@@ -120,7 +122,7 @@ view: (app) => ({
 ```ts
 catalog: [
   { id: 'acme', name: 'Acme Signer', platforms: 'Android', href: 'https://example.com/acme', link: 'download' },
-  { id: 'web', name: 'Web Signer', platforms: 'Web', href: 'https://signer.example', link: 'open', detect: (scope) => Boolean(scope.webSigner) },
+  { id: 'web', name: 'Web Signer', platforms: 'Web', href: 'https://signer.example', link: 'open', detect: { global: 'webSigner' } },
 ],
 ```
 

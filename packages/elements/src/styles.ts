@@ -228,6 +228,7 @@ export const styles = css`
   .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--sigport-line); }
 
   figure.qr { margin: 0; display: grid; justify-items: center; gap: 12px; }
+  .qr-slot { width: min(100%, 220px); aspect-ratio: 1; border: 1px solid var(--sigport-line); border-radius: var(--sigport-radius); background: var(--sigport-sunken); }
   figure.qr > svg { width: min(100%, 220px); height: auto; padding: 12px; background: #fff; border: 1px solid var(--sigport-line); border-radius: var(--sigport-radius); }
   .status { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; font-size: 13px; color: var(--sigport-muted); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sigport-muted); animation: pulse 1.4s ease-in-out infinite; }

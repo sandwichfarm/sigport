@@ -53,7 +53,7 @@ describe('a session', () => {
   });
 
   it('opens the catalog when the extension is missing', async () => {
-    const sigport = createSigport({ adapters: [extension({ catalog: [{ id: 'x', name: 'X', platforms: 'Chrome', href: 'https://x', link: 'download' }] })], storage: null, scope: {} as PageScope });
+    const sigport = createSigport({ adapters: [extension({ apps: [{ id: 'x', name: 'X', platforms: 'Chrome', href: 'https://x', link: 'download' }] })], storage: null, scope: {} as PageScope });
     await sigport.detect();
     await sigport.choose('extension');
     expect(sigport.getState().screen).toEqual({ name: 'catalog', adapter: 'extension' });

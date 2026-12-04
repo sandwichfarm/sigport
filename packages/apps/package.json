@@ -1,0 +1,28 @@
+{
+  "name": "@sigport/apps",
+  "version": "1.0.0",
+  "description": "The browser extensions and signer apps sigport's sign-in panel links to. Plain JSON, versioned on its own so it can be pinned or updated without updating sigport.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sigport/sigport.git",
+    "directory": "packages/apps"
+  },
+  "homepage": "https://sigport.dev/docs/guide/apps",
+  "keywords": ["nostr", "nip-07", "nip-46", "signer", "extensions"],
+  "files": ["dist", "extensions.json", "signers.json"],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./extensions.json": "./extensions.json",
+    "./signers.json": "./signers.json"
+  },
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  }
+}

@@ -40,6 +40,10 @@ export interface SignInProps {
   readonly exclude?: string;
   readonly appName?: string;
   readonly snapId?: string;
+  readonly hideApps?: boolean;
+  readonly appsLimit?: number;
+  readonly appsMore?: string;
+  readonly manualPairing?: boolean;
   readonly strings?: Partial<Strings>;
   readonly bare?: boolean;
 }
@@ -54,11 +58,13 @@ function wrapper(tag: 'sigport-signin' | 'sigport-button') {
       if (sigport) element.sigport = sigport;
       if (props.strings) element.strings = props.strings;
       element.setAttribute('theme', props.theme ?? 'auto');
-      for (const [name, value] of [['include', props.include], ['exclude', props.exclude], ['app-name', props.appName], ['snap-id', props.snapId]] as const) {
+      for (const [name, value] of [['include', props.include], ['exclude', props.exclude], ['app-name', props.appName], ['snap-id', props.snapId], ['apps-limit', props.appsLimit === undefined ? undefined : String(props.appsLimit)], ['apps-more', props.appsMore]] as const) {
         if (value) element.setAttribute(name, value);
         else element.removeAttribute(name);
       }
       element.toggleAttribute('bare', Boolean(props.bare));
+      element.toggleAttribute('hide-apps', Boolean(props.hideApps));
+      element.toggleAttribute('manual-pairing', Boolean(props.manualPairing));
     });
     const signIn = (event: Event) => props.onSignIn?.((event as CustomEvent<SignInDetail>).detail.account);
     const signOut = () => props.onSignOut?.();

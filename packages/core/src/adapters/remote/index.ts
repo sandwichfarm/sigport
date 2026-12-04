@@ -2,23 +2,21 @@ import { NostrConnectAccount } from 'applesauce-accounts/accounts';
 import { RelayPool } from 'applesauce-relay';
 import { NostrConnectSigner } from 'applesauce-signers';
 import { defineAdapter } from '../../define.js';
-import type { CatalogApp } from '../../types.js';
+import { signers } from '@sigport/apps';
+import { catalogFrom, type AppsOptions } from '../_shared/apps.js';
 import { ICONS } from '../_shared/icons.js';
-import { SIGNER_APPS } from './catalog.js';
-
-export { SIGNER_APPS } from './catalog.js';
 
 /** The relays a pairing code asks the signer to answer on, unless told otherwise. */
 export const DEFAULT_PAIRING_RELAYS: readonly string[] = ['wss://relay.nsec.app', 'wss://relay.damus.io', 'wss://nos.lol'];
 
-/** What `remote()` is told. */
-export interface RemoteOptions {
+/** What `remote()` is told. `apps` are the signer apps in its view: `signers` from `@sigport/apps` by default. */
+export interface RemoteOptions extends AppsOptions {
   /** Relays for the pairing code. */
   readonly relays?: readonly string[];
   /** The relay pool signers talk through. A new `RelayPool` by default. Kernl passes its own. */
   readonly pool?: ConstructorParameters<typeof NostrConnectSigner>[0]['pool'];
-  /** Signer apps listed in its view. */
-  readonly catalog?: readonly CatalogApp[];
+  /** Show the pairing code as soon as the view opens. `false` waits for a click on `Show a pairing code`. Default `true`. */
+  readonly autoPairing?: boolean;
   /** The scheme a pasted code must start with. */
   readonly scheme?: string;
   readonly label?: string;
@@ -43,7 +41,7 @@ export const remote = (options: RemoteOptions = {}) => {
     note: options.note ?? 'Key stays on another device',
     icon: ICONS.phone,
     links: { info: 'https://github.com/nostr-protocol/nips/blob/master/46.md' },
-    catalog: options.catalog ?? SIGNER_APPS,
+    ...catalogFrom(options, signers),
     accounts: [NostrConnectAccount],
     accountTypes: ['nostr-connect'],
     setup() {
@@ -71,10 +69,13 @@ export const remote = (options: RemoteOptions = {}) => {
       ],
       pairing: {
         label: 'Show a pairing code',
+        auto: options.autoPairing ?? true,
         start: async ({ signal }) => {
           const relays = [...(options.relays ?? DEFAULT_PAIRING_RELAYS)];
           const signer = new NostrConnectSigner({ relays, ...(options.pool ? { pool: options.pool } : {}) });
           const uri = signer.getNostrConnectURI({ name: app.name, ...(app.url ? { url: app.url } : {}), ...(app.image ? { image: app.image } : {}) });
+          // Stopped before a signer answered: close the relay subscription it was listening on.
+          signal.addEventListener('abort', () => void (signer.isConnected ? undefined : signer.close().catch(() => undefined)), { once: true });
           const account = (async () => {
             await signer.waitForSigner(signal);
             return new NostrConnectAccount(await signer.getPublicKey(), signer);

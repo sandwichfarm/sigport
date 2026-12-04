@@ -1,3 +1,4 @@
+import type { App } from '@sigport/apps';
 import type { IAccount } from 'applesauce-accounts';
 
 /**
@@ -27,23 +28,8 @@ export type AdapterKind = 'extension' | 'remote' | 'wallet' | 'passkey' | 'creat
 /** A 24×24 stroke icon: one SVG path `d` per entry. */
 export type IconPaths = readonly string[];
 
-/** One app in an adapter's catalog: an extension, a signer app, a wallet. */
-export interface CatalogApp {
-  /** Stable id, such as `alby`. */
-  readonly id: string;
-  /** Shown name, such as `Alby`. */
-  readonly name: string;
-  /** Where it runs, such as `Chrome, Firefox`. */
-  readonly platforms: string;
-  /** Where to get it, or open it for web apps. */
-  readonly href: string;
-  /** `download` installs something; `open` is a web app or a page to read. */
-  readonly link: 'download' | 'open';
-  /** An image URL for its tile. Without one, the tile shows its first letter. */
-  readonly logo?: string;
-  /** Whether this app is the one in the page. Called with the page scope during detection. */
-  readonly detect?: (scope: PageScope) => boolean;
-}
+/** One app in an adapter's catalog: an extension, a signer app, a wallet. The lists live in `@sigport/apps`. */
+export type CatalogApp = App;
 
 /** A text input an adapter's view asks for. */
 export interface Field {
@@ -81,6 +67,8 @@ export interface Pairing {
   readonly label: string;
   /** Start pairing: give the code now, and the account once the signer answers. Stop when `signal` aborts. */
   readonly start: (context: ActionContext) => Promise<{ readonly uri: string; readonly account: Promise<IAccount> }>;
+  /** Start as soon as the view opens, so the code shows without a click. Default `true`. */
+  readonly auto?: boolean;
 }
 
 /**
@@ -171,6 +159,10 @@ export interface Adapter {
   readonly notes?: Partial<Record<Exclude<Availability, 'ready'>, string>>;
   /** Apps that provide this way to sign in. With a catalog, the row gets a square that opens the list. */
   readonly catalog?: readonly CatalogApp[];
+  /** How many apps to list before a `Show more` button. All of them by default. */
+  readonly catalogLimit?: number;
+  /** The words on that button, such as `Show {count} more`. The UI's own words by default. */
+  readonly catalogMore?: string;
   /** Whether it works on this page. Without `detect`, it is always `ready`. Must not prompt. */
   readonly detect?: (context: DetectContext) => Availability | Promise<Availability>;
   /** Sign in with one click. */

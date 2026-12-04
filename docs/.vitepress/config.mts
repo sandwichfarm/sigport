@@ -32,6 +32,7 @@ export default defineConfig({
         items: [
           { text: 'Getting started', link: '/guide/getting-started' },
           { text: 'Choosing sign-in methods', link: '/guide/choosing-methods' },
+            { text: 'Apps and pairing', link: '/guide/apps' },
           { text: 'Frameworks', link: '/guide/frameworks' },
           { text: 'Your own UI', link: '/guide/headless' },
           { text: 'Theming and customizing', link: '/guide/customize' },

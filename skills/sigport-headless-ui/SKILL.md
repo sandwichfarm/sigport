@@ -25,7 +25,7 @@ Call `sigport.detect()` once on mount. It reads the page and never prompts.
 state.status        // 'idle' | 'detecting' | 'ready'
 state.plan          // { shown, others }, the ranked rows
 state.screen        // { name: 'list' } | { name: 'view', adapter } | { name: 'catalog', adapter } | { name: 'unlock', adapter, account }
-state.pairing       // { uri } while a pairing QR is shown
+state.pairing       // { uri: null } while the code is made, then { uri } to draw as a QR; null when not pairing
 state.busy, state.error   // error is already plain words
 state.accounts      // remembered accounts (no throwaways)
 state.active        // the signed-in IAccount, or null
@@ -53,8 +53,8 @@ for (const row of shown) {
 - `screen.name === 'view'`: `const view = sigport.viewOf(screen.adapter)`.
   - Draw `view.fields` as inputs.
   - Draw `view.actions` as buttons that call `sigport.run(action.id, values)`.
-  - If there is `view.pairing`, a button calls `sigport.startPairing()`. Render `state.pairing.uri` as a QR code (for example with `uqr`).
-- `screen.name === 'catalog'`: `describeCatalog(sigport, screen.adapter, state)` gives apps with `name`, `platforms`, `href`, `link` and `installed`.
+  - If there is `view.pairing`, opening the view starts it (unless `view.pairing.auto === false`: then a button calls `sigport.startPairing()`). Render `state.pairing.uri` as a QR code (for example with `uqr`) once it is not `null`.
+- `screen.name === 'catalog'`: `describeCatalog(sigport, screen.adapter, state, { limit, expanded })` gives `{ shown, hidden, more }`. Apps have `name`, `platforms`, `href`, `link` and `installed`; draw `hidden` behind a `Show more` button.
 - `screen.name === 'unlock'`: `sigport.adapter(screen.adapter).unlock.view(account)`. Run its actions with `sigport.run(...)`.
 - Back from any screen: `sigport.back()`. This also stops pairing.
 - Remembered accounts: `describeAccount(account)` gives `{ name, via }`. Use `sigport.resume(account)` to sign in and `sigport.forget(account)` to forget.

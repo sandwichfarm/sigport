@@ -6,6 +6,7 @@
 
 - [Getting started](https://sigport.dev/docs/guide/getting-started): install `@sigport/elements` and add `<sigport-signin>`
 - [Choosing sign-in methods](https://sigport.dev/docs/guide/choosing-methods): `all({ exclude })` or an explicit list of adapters
+- [Apps and pairing](https://sigport.dev/docs/guide/apps): the extension and signer app lists (`@sigport/apps`, JSON), `apps-limit`, `hide-apps`, `manual-pairing`
 - [Frameworks](https://sigport.dev/docs/guide/frameworks): React, Vue, Svelte, Solid, Angular, plain HTML
 - [Your own UI](https://sigport.dev/docs/guide/headless): the headless store and `describeRows`
 - [Theming and customizing](https://sigport.dev/docs/guide/customize): `--sigport-*` tokens, parts, strings, subclassing
@@ -201,6 +202,105 @@ sigport reads the page once, without prompting, and orders the rows to suit the 
 The extension row always stays in the list. When no extension is installed, clicking it opens a list of extensions to get. Anything else that can't be used here moves behind **Other sign-in options**, with a link to download it or to read why it doesn't work.
 
 To change the order, pass `plan` to `createSigport`. See the [API reference](../reference/api#createsigport).
+
+
+---
+
+Source: https://sigport.dev/docs/guide/apps
+
+# Apps and pairing
+
+The browser extension and remote signer views list apps people can get: extensions such as Alby, and signer apps such as Amber. This page covers which apps they list, how many show at once, and when the remote signer's pairing code appears.
+
+## Where the lists live
+
+The lists are plain JSON in their own package, [`@sigport/apps`](https://github.com/sigport/sigport/tree/main/packages/apps):
+
+```
+packages/apps/
+├── extensions.json   browser extensions (NIP-07)
+└── signers.json      signer apps (NIP-46)
+```
+
+Each entry looks like this:
+
+```json
+{ "id": "amber", "name": "Amber", "platforms": "Android", "href": "https://github.com/greenart7c3/Amber/releases", "link": "download" }
+```
+
+| Field | Required | |
+|---|---|---|
+| `id` | yes | Stable id |
+| `name` | yes | Shown name |
+| `platforms` | yes | Where it runs, shown under the name |
+| `href` | yes | Where to get it, or open it |
+| `link` | yes | `download` or `open`: the square's icon |
+| `logo` | | An image URL for its tile. Without one, the tile shows its first letter |
+| `detect` | | `{ "global": "alby" }`: it is installed when `window.alby` is set. It is then listed first, marked ready |
+
+To add or remove an app for everyone, edit the JSON and open a pull request.
+
+### Pinning the lists
+
+`@sigport/core` depends on `@sigport/apps` with a `^1` range. The lists get their own releases, so a new extension reaches you without a new sigport. To hold a list still, pin the package:
+
+```json
+{ "dependencies": { "@sigport/apps": "1.0.0" } }
+```
+
+With npm, pnpm or Yarn, an `overrides` (or `resolutions`) entry pins it for `@sigport/core` too. Or import a list and pass it yourself, as shown below. Then the version you installed is the one you get.
+
+## Changing the lists in your app
+
+Every adapter that lists apps takes `apps`:
+
+```ts
+import { extensions, signers, editApps } from '@sigport/apps';
+import { all } from '@sigport/core/all';
+
+all({
+  // A function of the defaults: drop one, add one.
+  extension: { apps: (list) => editApps(list, { remove: ['flamingo'], add: [{ id: 'mine', name: 'My Signer', platforms: 'Chrome', href: 'https://example.com', link: 'download' }] }) },
+  // A list, used as it is.
+  remote: { apps: editApps(signers, { only: ['amber', 'primal', 'nsec-app'] }) },
+});
+```
+
+`editApps(list, { remove, add, only })` drops ids, adds apps (or replaces the one with the same id), or keeps only some ids in that order.
+
+## Showing the lists
+
+| Adapter option | Attribute | |
+|---|---|---|
+| `apps: false` | `hide-apps` | No apps section. A missing extension no longer opens a list; its row links to the download instead |
+| `appsLimit: 3` | `apps-limit="3"` | List three, then a `Show more` button. An installed app is always listed |
+| `appsMore: 'All {count} apps'` | `apps-more="All {count} apps"` | The button's words. `{count}` is the number hidden |
+
+```html
+<sigport-signin apps-limit="3" apps-more="Show {count} more apps"></sigport-signin>
+```
+
+```ts
+all({ remote: { appsLimit: 3 }, extension: { apps: false } });
+```
+
+The attributes apply to every adapter that lists apps. The options set one adapter at a time. The button's default words are the `moreApps` string (`Show {count} more`), which you can replace through `strings`.
+
+In your own UI, `describeCatalog(sigport, id, state, { limit, expanded })` returns `{ shown, hidden, more }`, so you can draw the same button.
+
+## The pairing code
+
+Opening the remote signer shows its QR code straight away, and the panel waits for the signer while the person can still paste a `bunker://` code instead.
+
+To show a `Show a pairing code` button first, and make the code only when it is clicked:
+
+| Adapter option | Attribute |
+|---|---|
+| `remote({ autoPairing: false })` | `manual-pairing` |
+
+An adapter of your own decides with `pairing.auto` in its view (default `true`).
+
+While the code is being made, `state.pairing` is `{ uri: null }`. Once it is ready, `state.pairing.uri` is the code to draw. Going back, or signing in another way, stops the wait.
 
 
 ---
@@ -433,8 +533,8 @@ function Picker({ sigport }) {
 `state.screen` says what to show:
 
 - **`{ name: 'list' }`.** The list above.
-- **`{ name: 'view', adapter }`.** Draw `sigport.viewOf(adapter)`. Its `fields` are inputs and its `actions` are buttons that call `sigport.run(action.id, values)`. With `view.pairing`, a button calls `sigport.startPairing()`, and `state.pairing.uri` is the code to render as a QR.
-- **`{ name: 'catalog', adapter }`.** Draw `describeCatalog(sigport, adapter, state)`: apps with `name`, `platforms`, `href`, `link`, `installed`.
+- **`{ name: 'view', adapter }`.** Draw `sigport.viewOf(adapter)`. Its `fields` are inputs and its `actions` are buttons that call `sigport.run(action.id, values)`. With `view.pairing`, opening the view starts pairing (unless `pairing.auto` is `false`; then a button calls `sigport.startPairing()`). `state.pairing.uri` is the code to render as a QR, and is `null` while it is being made.
+- **`{ name: 'catalog', adapter }`.** Draw `describeCatalog(sigport, adapter, state, { limit, expanded })`: `shown` apps with `name`, `platforms`, `href`, `link`, `installed`, and the `hidden` ones behind a `Show more` button.
 - **`{ name: 'unlock', adapter, account }`.** A remembered account needs a password. Draw `sigport.adapter(adapter).unlock.view(account)`.
 
 `sigport.back()` returns to the list from any of them.
@@ -498,6 +598,7 @@ sigport-button {
 
 - `bare` drops the card's background, border and radius, so the panel sits inside your modal.
 - `hide-footer` removes "Secured by sigport".
+- `hide-apps`, `apps-limit` and `apps-more` control the extension and signer app lists, and `manual-pairing` waits for a click before showing the QR code. See [Apps and pairing](./apps).
 
 ## Parts
 
@@ -523,12 +624,13 @@ Every key is in `DEFAULT_STRINGS` from `@sigport/elements`. Error sentences come
 Adapters carry their own words and catalogs. Pass options, or spread and override:
 
 ```ts
-import { EXTENSIONS, extension } from '@sigport/core/adapters/extension';
+import { extensions } from '@sigport/apps';
+import { extension } from '@sigport/core/adapters/extension';
 import { passkey } from '@sigport/core/adapters/passkey';
 
 createSigport({
   adapters: [
-    extension({ catalog: [...EXTENSIONS, { id: 'mine', name: 'My Signer', platforms: 'Chrome', href: 'https://example.com', link: 'download' }] }),
+    extension({ apps: [...extensions, { id: 'mine', name: 'My Signer', platforms: 'Chrome', href: 'https://example.com', link: 'download' }] }),
     { ...passkey(), label: 'Face ID or fingerprint' },
   ],
 });
@@ -624,21 +726,21 @@ Each adapter is a folder in [`packages/core/src/adapters/`](https://github.com/s
 A browser extension that signs for pages ([NIP-07](https://github.com/nostr-protocol/nips/blob/master/07.md)).
 
 ```ts
-import { extension, EXTENSIONS } from '@sigport/core/adapters/extension';
-extension({ catalog?, label?, note? });
+import { extension } from '@sigport/core/adapters/extension';
+extension({ apps?, appsLimit?, appsMore?, label?, note? });
 ```
 
 - **Detection:** finds a `window.nostr` that isn't OneKey's or OKX's (wallets put their provider there too).
 - **Signing in:** one click.
-- **Catalog:** the row's ⓘ opens a list of extensions. When none is installed, the row itself opens it. The list includes Alby, nos2x, nos2x-fox, Keys.band, Soapbox Signer, Flamingo and Nostash. Only Alby can be identified once installed (`window.alby`); the others all look like `window.nostr`.
+- **Catalog:** the row's ⓘ opens a list of extensions. When none is installed, the row itself opens it. The list includes Alby, nos2x, nos2x-fox, Keys.band, Soapbox Signer, Flamingo, frost2x (threshold signing with FROSTR) and Nostash. Only Alby can be identified once installed (`window.alby`); the others all look like `window.nostr`.
 
 ## remote
 
 A signer on another device ([NIP-46](https://github.com/nostr-protocol/nips/blob/master/46.md)).
 
 ```ts
-import { remote, SIGNER_APPS, DEFAULT_PAIRING_RELAYS } from '@sigport/core/adapters/remote';
-remote({ relays?, pool?, catalog?, scheme?, label?, note? });
+import { remote, DEFAULT_PAIRING_RELAYS } from '@sigport/core/adapters/remote';
+remote({ relays?, pool?, apps?, appsLimit?, appsMore?, autoPairing?, scheme?, label?, note? });
 ```
 
 - **Signing in:** show a `nostrconnect://` QR code and wait for the signer to accept, or paste the `bunker://` code the signer gives.
@@ -731,8 +833,8 @@ To add one to sigport itself, create `packages/core/src/adapters/<id>/index.ts`:
 
 ```
 packages/core/src/adapters/
-├── extension/   index.ts, catalog.ts
-├── remote/      index.ts, catalog.ts
+├── extension/   index.ts
+├── remote/      index.ts
 ├── metamask/    index.ts, signer.ts, logo.ts
 ├── onekey/      index.ts, logo.ts
 ├── okx/         index.ts, logo.ts
@@ -786,6 +888,8 @@ createSigport({ adapters: [...all(), myWallet()] });
 | `connect` | | One click: returns an applesauce `IAccount` |
 | `view` | | A form or pairing code (below) |
 | `catalog` | | Apps that provide it (below) |
+| `catalogLimit` | | How many apps to list before `Show more` |
+| `catalogMore` | | The words on that button; `{count}` is the number hidden |
 | `accounts` | | Account classes to restore remembered accounts |
 | `unlock` | | How a remembered account is unlocked |
 | `setup` | | Runs once per session: global setup such as a relay pool |
@@ -843,7 +947,7 @@ view: (app) => ({
 ```ts
 catalog: [
   { id: 'acme', name: 'Acme Signer', platforms: 'Android', href: 'https://example.com/acme', link: 'download' },
-  { id: 'web', name: 'Web Signer', platforms: 'Web', href: 'https://signer.example', link: 'open', detect: (scope) => Boolean(scope.webSigner) },
+  { id: 'web', name: 'Web Signer', platforms: 'Web', href: 'https://signer.example', link: 'open', detect: { global: 'webSigner' } },
 ],
 ```
 
@@ -927,7 +1031,7 @@ Nothing touches the page until `detect()` runs, so a session is safe to create d
 | `openCatalog(id)` | Opens an adapter's list of apps |
 | `back()` | Back to the list; stops pairing |
 | `run(actionId, values)` | Runs an action of the open view |
-| `startPairing()` | Shows the open view's pairing code and waits for the signer |
+| `startPairing()` | Shows the open view's pairing code and waits for the signer. Opening a view starts it unless its `pairing.auto` is `false` |
 | `signInWith(account)` | Signs in with an account made elsewhere |
 | `resume(account)` | Signs in with a remembered account, unlocking it if needed |
 | `signOut()` | Signs out; the account stays remembered |
@@ -946,7 +1050,7 @@ Nothing touches the page until `detect()` runs, so a session is safe to create d
 | `availability` | `Record<id, 'ready' \| 'missing' \| 'outdated' \| 'unsupported'>` |
 | `installed` | `Record<id, string[]>`: catalog apps found in the page |
 | `screen` | `{ name: 'list' } \| { name: 'view', adapter } \| { name: 'catalog', adapter } \| { name: 'unlock', adapter, account }` |
-| `pairing` | `{ uri } \| null` |
+| `pairing` | `{ uri: string \| null } \| null`: `uri` is `null` while the code is being made |
 | `busy` | `boolean` |
 | `error` | `string \| null`, in plain words |
 | `accounts` | remembered `IAccount[]`, throwaways excluded |
@@ -979,7 +1083,7 @@ The ranking, as a pure function.
 |---|---|
 | `describeRows(sigport, state)` | `{ shown: Row[], others: Row[] }` ready to draw |
 | `describeRow(sigport, option, state)` | One `Row` |
-| `describeCatalog(sigport, id, state)` | An adapter's apps, installed ones first |
+| `describeCatalog(sigport, id, state, { limit?, expanded? })` | An adapter's apps, installed ones first: `{ shown, hidden, more? }` |
 | `describeAccount(account)` | `{ name, via }` |
 | `describeError(reason, messages?)` | A sentence |
 
@@ -1004,7 +1108,7 @@ The ranking, as a pure function.
 
 `@sigport/elements/define` registers `<sigport-signin>` and `<sigport-button>` with every built-in adapter.
 
-Attributes: `app-name`, `include`, `exclude`, `snap-id`, `relays`, `namespace`, `theme`, `bare`, `hide-footer`. Properties: `sigport`, `strings`. Events: `sigport-signin` (`detail.account`), `sigport-signout`.
+Attributes: `app-name`, `include`, `exclude`, `snap-id`, `relays`, `namespace`, `theme`, `bare`, `hide-footer`, `hide-apps`, `apps-limit`, `apps-more`, `manual-pairing`. Properties: `sigport`, `strings`. Events: `sigport-signin` (`detail.account`), `sigport-signout`.
 
 
 ---

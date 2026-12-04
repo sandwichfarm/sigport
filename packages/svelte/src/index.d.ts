@@ -16,6 +16,10 @@ export interface SignInProps {
   exclude?: string;
   appName?: string;
   snapId?: string;
+  hideApps?: boolean;
+  appsLimit?: number;
+  appsMore?: string;
+  manualPairing?: boolean;
   strings?: Record<string, string>;
   bare?: boolean;
   onsignin?: (account: IAccount) => void;

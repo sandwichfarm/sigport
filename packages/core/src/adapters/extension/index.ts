@@ -1,15 +1,12 @@
 import { ExtensionAccount } from 'applesauce-accounts/accounts';
 import { defineAdapter } from '../../define.js';
-import type { CatalogApp, PageScope } from '../../types.js';
+import { extensions } from '@sigport/apps';
+import type { PageScope } from '../../types.js';
+import { catalogFrom, type AppsOptions } from '../_shared/apps.js';
 import { ICONS } from '../_shared/icons.js';
-import { EXTENSIONS } from './catalog.js';
 
-export { EXTENSIONS } from './catalog.js';
-
-/** What `extension()` is told. */
-export interface ExtensionOptions {
-  /** The extensions listed in its drill-in view. */
-  readonly catalog?: readonly CatalogApp[];
+/** What `extension()` is told. `apps` are the extensions in its drill-in view: `extensions` from `@sigport/apps` by default. */
+export interface ExtensionOptions extends AppsOptions {
   readonly label?: string;
   readonly note?: string;
 }
@@ -44,7 +41,7 @@ export const extension = (options: ExtensionOptions = {}) =>
     icon: ICONS.key,
     links: { info: 'https://github.com/nostr-protocol/nips/blob/master/07.md' },
     notes: { missing: 'None found', unsupported: 'None found' },
-    catalog: options.catalog ?? EXTENSIONS,
+    ...catalogFrom(options, extensions),
     accountTypes: ['extension'],
     detect: ({ scope }) => (hasSigningExtension(scope) ? 'ready' : 'missing'),
     connect: async () => ExtensionAccount.fromExtension(),

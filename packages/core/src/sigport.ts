@@ -22,8 +22,8 @@ export interface SigportState {
   /** Catalog app ids found in the page, per adapter id. */
   readonly installed: Readonly<Record<string, readonly string[]>>;
   readonly screen: Screen;
-  /** The pairing code while one is shown. */
-  readonly pairing: { readonly uri: string } | null;
+  /** Pairing in progress: `uri` is `null` while the code is being made, then the code to show. */
+  readonly pairing: { readonly uri: string | null } | null;
   /** True while an adapter is working. */
   readonly busy: boolean;
   /** A sentence to show, after something failed. */
@@ -89,7 +89,7 @@ export interface Sigport {
   back(): void;
   /** Run an action of the open view with the field values. */
   run(actionId: string, values?: Readonly<Record<string, string>>): Promise<void>;
-  /** Show the open view's pairing code and wait for the signer. */
+  /** Show the open view's pairing code and wait for the signer. Opening a view starts it, unless its pairing sets `auto: false`. */
   startPairing(): Promise<void>;
   /** Sign in with an account made elsewhere. */
   signInWith(account: IAccount): Promise<void>;
@@ -215,13 +215,8 @@ export function createSigport(options: SigportOptions): Sigport {
     );
     const installed: Record<string, string[]> = {};
     for (const adapter of adapters) {
-      const apps = (adapter.catalog ?? []).filter((entry) => {
-        try {
-          return entry.detect?.(scope()) ?? false;
-        } catch {
-          return false;
-        }
-      });
+      const page = scope() as Record<string, unknown>;
+      const apps = (adapter.catalog ?? []).filter((entry) => (entry.detect?.global ? Boolean(page[entry.detect.global]) : false));
       if (apps.length) installed[adapter.id] = apps.map((entry) => entry.id);
     }
     const plan = (options.plan ?? planSignIn)(found);
@@ -235,6 +230,8 @@ export function createSigport(options: SigportOptions): Sigport {
     if (twin) manager.removeAccount(twin);
     if (!manager.getAccount(account.id)) manager.addAccount(account);
     manager.setActive(account);
+    // Signed in some other way (a pasted code, say): stop waiting on the pairing code.
+    stopPairing();
     set({ screen: { name: 'list' }, pairing: null });
     options.onSignIn?.(account);
   }
@@ -250,6 +247,13 @@ export function createSigport(options: SigportOptions): Sigport {
   const resetController = (): void => {
     controller.abort();
     controller = new AbortController();
+  };
+
+  // Pairing waits on its own signal, so a pasted code or a form can run while the code is still shown.
+  let pairingController: AbortController | null = null;
+  const stopPairing = (): void => {
+    pairingController?.abort();
+    pairingController = null;
   };
 
   const sigport: Sigport = {
@@ -284,14 +288,19 @@ export function createSigport(options: SigportOptions): Sigport {
         await attempt(async () => adopt(await connect(context())));
         return;
       }
-      if (adapter.view) set({ screen: { name: 'view', adapter: id }, error: null });
-      else if (adapter.catalog?.length) sigport.openCatalog(id);
+      if (adapter.view) {
+        set({ screen: { name: 'view', adapter: id }, error: null });
+        const pairing = viewOf(id)?.pairing;
+        // Not awaited: pairing lasts until a signer answers or the person leaves.
+        if (pairing && pairing.auto !== false) void sigport.startPairing();
+      } else if (adapter.catalog?.length) sigport.openCatalog(id);
     },
     openCatalog(id) {
       set({ screen: { name: 'catalog', adapter: id }, error: null });
     },
     back() {
       resetController();
+      stopPairing();
       set({ screen: { name: 'list' }, pairing: null, error: null, busy: false });
     },
     async run(actionId, values = {}) {
@@ -319,15 +328,21 @@ export function createSigport(options: SigportOptions): Sigport {
       const screen = state.screen;
       const pairing = screen.name === 'view' ? viewOf(screen.adapter)?.pairing : undefined;
       if (!pairing) return;
-      resetController();
-      const signal = controller.signal;
-      await attempt(async () => {
-        const started = await pairing.start(context());
+      stopPairing();
+      const own = new AbortController();
+      pairingController = own;
+      const signal = own.signal;
+      set({ pairing: { uri: null }, error: null });
+      try {
+        const started = await pairing.start({ ...context(), signal });
         if (signal.aborted) return;
-        set({ pairing: { uri: started.uri }, busy: false });
+        set({ pairing: { uri: started.uri } });
         const account = await started.account;
         if (!signal.aborted) await adopt(account);
-      });
+      } catch (reason) {
+        // Stopped on purpose (going back, or signing in another way) is not an error.
+        if (!signal.aborted) set({ pairing: null, error: describeError(reason, options.messages) });
+      }
     },
     signInWith: (account) => attempt(() => adopt(account)),
     async resume(account) {
@@ -351,6 +366,7 @@ export function createSigport(options: SigportOptions): Sigport {
     },
     dismissError: () => set({ error: null }),
     destroy() {
+      stopPairing();
       resetController();
       for (const subscription of subscriptions) subscription.unsubscribe();
       listeners.clear();

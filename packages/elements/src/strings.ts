@@ -14,6 +14,8 @@ export const DEFAULT_STRINGS = {
   switchAccount: 'Use another identity',
   ready: 'Ready',
   pairingNote: 'Scan it with your signer app',
+  making: 'Making a pairing code…',
+  moreApps: 'Show {count} more',
   waiting: 'Waiting for your signer to accept…',
   copy: 'Copy code',
   copied: 'Copied',

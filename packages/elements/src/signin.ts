@@ -52,6 +52,11 @@ export class SigportSignIn extends LitElement {
     namespace: {},
     bare: { type: Boolean, reflect: true },
     hideFooter: { type: Boolean, attribute: 'hide-footer' },
+    hideApps: { type: Boolean, attribute: 'hide-apps' },
+    appsLimit: { type: Number, attribute: 'apps-limit' },
+    appsMore: { attribute: 'apps-more' },
+    manualPairing: { type: Boolean, attribute: 'manual-pairing' },
+    expanded: { state: true },
     state: { state: true },
     showOthers: { state: true },
     deep: { state: true },
@@ -87,6 +92,15 @@ export class SigportSignIn extends LitElement {
   /** Drop the card chrome, to sit inside your own. */
   declare bare: boolean;
   declare hideFooter: boolean;
+  /** Hide the lists of extensions and signer apps. */
+  declare hideApps: boolean;
+  /** How many apps to list before `Show more`. All by default. */
+  declare appsLimit: number | undefined;
+  /** The words on the `Show more` button. `{count}` is the number hidden. */
+  declare appsMore: string | undefined;
+  /** Wait for a click before showing the remote signer's pairing code. */
+  declare manualPairing: boolean;
+  declare protected expanded: ReadonlySet<string>;
   declare protected state: SigportState | undefined;
   declare protected showOthers: boolean;
   declare protected deep: boolean;
@@ -103,6 +117,9 @@ export class SigportSignIn extends LitElement {
 
   constructor() {
     super();
+    this.expanded = new Set();
+    this.hideApps = false;
+    this.manualPairing = false;
     this.strings = {};
     this.theme = 'auto';
     this.bare = false;
@@ -329,7 +346,7 @@ export class SigportSignIn extends LitElement {
     } else view = sigport.viewOf(screen.adapter);
     if (!view) return back;
     const adapter = sigport.adapter(screen.adapter);
-    const catalog = screen.name === 'view' && adapter?.catalog?.length;
+    const catalog = screen.name === 'view' && adapter?.catalog?.length && !this.hideApps;
     return html`${back}
       <header part="header"><h2 part="title">${view.title}</h2>${view.lede ? html`<p class="lede" part="lede">${view.lede}</p>` : nothing}</header>
       ${view.pairing ? this.renderPairing(view, state) : nothing}
@@ -343,7 +360,15 @@ export class SigportSignIn extends LitElement {
   private renderPairing(view: View, state: SigportState): TemplateResult {
     const t = this.t;
     const sigport = this.sigport!;
-    if (!state.pairing) {
+    if (state.pairing && !state.pairing.uri) {
+      // Making the code: hold its place so nothing jumps when it arrives.
+      return html`<figure class="qr" part="qr">
+        <div class="qr-slot" aria-hidden="true"></div>
+        <p class="status" role="status"><span class="dot" aria-hidden="true"></span>${t.making}</p>
+      </figure>`;
+    }
+    if (!state.pairing?.uri) {
+      // Shown when pairing does not start by itself, or to try again after it failed.
       return html`<ul><li>
         <button type="button" part="row" class="row top" ?disabled=${state.busy} @click=${() => sigport.startPairing()}>
           <span class="tile" part="tile" aria-hidden="true">${icon(PATHS.qr)}</span>
@@ -453,10 +478,14 @@ export class SigportSignIn extends LitElement {
 
   private renderCatalog(adapterId: string, state: SigportState): TemplateResult {
     const sigport = this.sigport!;
-    const rows = describeCatalog(sigport, adapterId, state);
+    const { shown, hidden, more } = describeCatalog(sigport, adapterId, state, {
+      ...(this.appsLimit !== undefined && !Number.isNaN(this.appsLimit) ? { limit: this.appsLimit } : {}),
+      expanded: this.expanded.has(adapterId),
+    });
     const usable = state.availability[adapterId] === 'ready';
+    const words = (this.appsMore ?? more ?? this.t.moreApps).replace('{count}', String(hidden.length));
     return html`<ul>
-      ${rows.map((app: CatalogRow) => {
+      ${shown.map((app: CatalogRow) => {
         const tile = this.renderTile({ id: app.id, logo: app.logo, label: app.name });
         if (app.installed) {
           return html`<li>
@@ -473,6 +502,9 @@ export class SigportSignIn extends LitElement {
           <a class="side" part="side" href=${app.href} target="_blank" rel="noopener noreferrer" aria-label=${label} title=${label}>${icon(app.link === 'download' ? PATHS.download : PATHS.open)}</a>
         </li>`;
       })}
+      ${hidden.length
+        ? html`<li class="toggle"><button type="button" class="more" part="more" @click=${() => (this.expanded = new Set([...this.expanded, adapterId]))}>${words} ${icon(PATHS.chevronDown, 16)}</button></li>`
+        : nothing}
     </ul>`;
   }
 }

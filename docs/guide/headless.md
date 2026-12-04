@@ -78,8 +78,8 @@ function Picker({ sigport }) {
 `state.screen` says what to show:
 
 - **`{ name: 'list' }`.** The list above.
-- **`{ name: 'view', adapter }`.** Draw `sigport.viewOf(adapter)`. Its `fields` are inputs and its `actions` are buttons that call `sigport.run(action.id, values)`. With `view.pairing`, a button calls `sigport.startPairing()`, and `state.pairing.uri` is the code to render as a QR.
-- **`{ name: 'catalog', adapter }`.** Draw `describeCatalog(sigport, adapter, state)`: apps with `name`, `platforms`, `href`, `link`, `installed`.
+- **`{ name: 'view', adapter }`.** Draw `sigport.viewOf(adapter)`. Its `fields` are inputs and its `actions` are buttons that call `sigport.run(action.id, values)`. With `view.pairing`, opening the view starts pairing (unless `pairing.auto` is `false`; then a button calls `sigport.startPairing()`). `state.pairing.uri` is the code to render as a QR, and is `null` while it is being made.
+- **`{ name: 'catalog', adapter }`.** Draw `describeCatalog(sigport, adapter, state, { limit, expanded })`: `shown` apps with `name`, `platforms`, `href`, `link`, `installed`, and the `hidden` ones behind a `Show more` button.
 - **`{ name: 'unlock', adapter, account }`.** A remembered account needs a password. Draw `sigport.adapter(adapter).unlock.view(account)`.
 
 `sigport.back()` returns to the list from any of them.
