@@ -77,7 +77,7 @@ import { all, BUILT_IN_IDS } from '@sigport/core/all';
 all({ include?, exclude?, extension?, remote?, metamask?, passkey?, local?, guest? });
 ```
 
-Returns the built-in adapters in kernl's order (`extension`, `remote`, `metamask`, `onekey`, `okx`, `passkey`, `local`, `readonly`, `guest`), each with its options.
+Returns the built-in adapters in kernl's order (`extension`, `remote`, `metamask`, `onekey`, `passkey`, `local`, `readonly`, `guest`), each with its options.
 
 ## defineAdapter
 

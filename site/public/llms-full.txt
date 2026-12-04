@@ -1,6 +1,6 @@
 # sigport
 
-> Nostr sign-in for any web app. One adapter interface for NIP-07 browser extensions, NIP-46 remote signers, passkeys, MetaMask Snaps, OKX and OneKey wallets, encrypted local keys, read-only and guest keys. Drop-in web components with React, Vue, Svelte and Solid wrappers, or a headless core for your own UI. Free and open source (MIT).
+> Nostr sign-in for any web app. One adapter interface for NIP-07 browser extensions, NIP-46 remote signers, passkeys, MetaMask Snaps and OneKey wallets, encrypted local keys, read-only and guest keys. Drop-in web components with React, Vue, Svelte and Solid wrappers, or a headless core for your own UI. Free and open source (MIT).
 
 ## Start here
 
@@ -14,7 +14,7 @@
 
 ## Adapters
 
-- [Built-in adapters](https://sigport.dev/docs/adapters/): extension, remote, metamask, onekey, okx, passkey, local, readonly, guest
+- [Built-in adapters](https://sigport.dev/docs/adapters/): extension, remote, metamask, onekey, passkey, local, readonly, guest
 - [Writing an adapter](https://sigport.dev/docs/adapters/writing): `defineAdapter({ id, kind, label, note, detect, connect | view })`
 
 ## Reference
@@ -31,7 +31,7 @@
 
 ```html
 <script type="module">import '@sigport/elements/define';</script>
-<sigport-signin app-name="My app" exclude="okx,onekey"></sigport-signin>
+<sigport-signin app-name="My app" exclude="metamask,onekey"></sigport-signin>
 ```
 
 The `sigport-signin` event's `detail.account` is an applesauce IAccount with `pubkey` and `signEvent()`.
@@ -109,7 +109,6 @@ sigport ships nine adapters. Their ids:
 | `remote` | A signer on another device (NIP-46): Amber, Primal, Nsec.app… |
 | `metamask` | MetaMask, through a Snap that holds a Nostr key |
 | `onekey` | The OneKey wallet |
-| `okx` | OKX Wallet |
 | `passkey` | The device's screen lock (WebAuthn PRF) |
 | `local` | A new key made here and encrypted with a password |
 | `readonly` | Someone's public key; signs nothing |
@@ -122,7 +121,7 @@ You can offer all of them, all but some, or only the ones you name.
 With attributes:
 
 ```html
-<sigport-signin exclude="okx,onekey,metamask"></sigport-signin>
+<sigport-signin exclude="onekey,metamask"></sigport-signin>
 ```
 
 In code:
@@ -131,7 +130,7 @@ In code:
 import { createSigport } from '@sigport/core';
 import { all } from '@sigport/core/all';
 
-const sigport = createSigport({ adapters: all({ exclude: ['okx', 'onekey', 'metamask'] }) });
+const sigport = createSigport({ adapters: all({ exclude: ['onekey', 'metamask'] }) });
 ```
 
 ## Only the ones you name
@@ -381,7 +380,7 @@ npm i @sigport/react
 import { SignIn, SignInButton, useCreateSigport, useSigport, SigportProvider } from '@sigport/react';
 
 export function Login() {
-  return <SignIn appName="My app" exclude="okx" onSignIn={(account) => console.log(account.pubkey)} />;
+  return <SignIn appName="My app" exclude="metamask" onSignIn={(account) => console.log(account.pubkey)} />;
 }
 
 // Share one session, and read it anywhere:
@@ -412,7 +411,7 @@ npm i @sigport/vue
 import { SignIn, createAndProvideSigport, useSigport } from '@sigport/vue';
 import { all } from '@sigport/core/all';
 
-createAndProvideSigport({ adapters: all({ exclude: ['okx'] }) });
+createAndProvideSigport({ adapters: all({ exclude: ['metamask'] }) });
 const state = useSigport();
 </script>
 
@@ -845,7 +844,8 @@ const sigport = createSigport({
 |---|---|
 | `PasskeyIdentity` | `PasskeyAccount` (account type `passkey`, same saved form) |
 | `SnapIdentity` | `SnapAccount` (`metamask-snap`) |
-| `OneKeyIdentity`, `OkxIdentity` | `OneKeyAccount` (`onekey`), `OkxAccount` (`okx`) |
+| `OneKeyIdentity` | `OneKeyAccount` (`onekey`) |
+| `OkxIdentity` | Removed: OKX Wallet's Nostr key is for the Nostr Assets Protocol, not NIP-07 signing for Nostr apps |
 | `createThrowawayIdentity` | `createThrowawayAccount` (`throwaway`) |
 | `detectSignIn` + `planSignIn` | each adapter's `detect` + `planSignIn` |
 | method `create` / `look` | adapter `local` / `guest` (kinds `create` / `look`) |
@@ -870,7 +870,7 @@ import { extension } from '@sigport/core/adapters/extension';
 extension({ apps?, appsLimit?, appsMore?, label?, note? });
 ```
 
-- **Detection:** finds a `window.nostr` that isn't OneKey's or OKX's (wallets put their provider there too).
+- **Detection:** finds a `window.nostr` that isn't OneKey's or OKX Wallet's (wallets put a provider there too).
 - **Signing in:** one click.
 - **Catalog:** the row's ⓘ opens a list of extensions. When none is installed, the row itself opens it. The list includes Alby, nos2x, nos2x-fox, Keys.band, Soapbox Signer, Flamingo, frost2x (threshold signing with FROSTR) and Nostash. Only Alby can be identified once installed (`window.alby`); the others all look like `window.nostr`.
 
@@ -936,13 +936,12 @@ metamask({ snapId?, logo? });
 - **Signing in:** one click. MetaMask asks to install the Snap the first time.
 - **The Snap:** sigport's own is `npm:@sigport/snap`. It isn't the default, because release MetaMask installs it only once MetaMask allowlists it. Until then it runs in MetaMask Flask. See [The MetaMask Snap](../guide/metamask-snap).
 
-## onekey, okx
+## onekey
 
-The OneKey wallet (`window.$onekey.nostr`) and OKX Wallet (`window.okxwallet.nostr`).
+The OneKey wallet (`window.$onekey.nostr`).
 
 ```ts
 import { onekey, onekeyUsb } from '@sigport/core/adapters/onekey';
-import { okx } from '@sigport/core/adapters/okx';
 ```
 
 - **Signing in:** one click.
@@ -1029,7 +1028,6 @@ packages/core/src/adapters/
 ├── remote/      index.ts
 ├── metamask/    index.ts, signer.ts, logo.ts
 ├── onekey/      index.ts, logo.ts
-├── okx/         index.ts, logo.ts
 ├── passkey/     index.ts, signer.ts
 ├── local/       index.ts
 ├── readonly/    index.ts
@@ -1264,7 +1262,7 @@ import { all, BUILT_IN_IDS } from '@sigport/core/all';
 all({ include?, exclude?, extension?, remote?, metamask?, passkey?, local?, guest? });
 ```
 
-Returns the built-in adapters in kernl's order (`extension`, `remote`, `metamask`, `onekey`, `okx`, `passkey`, `local`, `readonly`, `guest`), each with its options.
+Returns the built-in adapters in kernl's order (`extension`, `remote`, `metamask`, `onekey`, `passkey`, `local`, `readonly`, `guest`), each with its options.
 
 ## defineAdapter
 

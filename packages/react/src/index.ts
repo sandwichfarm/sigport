@@ -154,7 +154,7 @@ function useElement(tag: 'sigport-signin' | 'sigport-button', props: SignInProps
  *
  * @example
  * ```tsx
- * <SignIn exclude="okx,onekey" appName="My app" onSignIn={(account) => setUser(account)} />
+ * <SignIn exclude="metamask,onekey" appName="My app" onSignIn={(account) => setUser(account)} />
  * ```
  */
 export function SignIn(props: SignInProps): ReactElement {

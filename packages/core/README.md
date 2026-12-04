@@ -1,6 +1,6 @@
 # @sigport/core
 
-Headless Nostr sign-in: adapters for NIP-07 extensions, NIP-46 remote signers, passkeys, MetaMask Snaps, OKX and OneKey, plus the ranking and the session store.
+Headless Nostr sign-in: adapters for NIP-07 extensions, NIP-46 remote signers, passkeys, MetaMask Snaps and OneKey, plus the ranking and the session store.
 
 Part of [sigport](https://github.com/sigport/sigport): Nostr sign-in for any web app.
 

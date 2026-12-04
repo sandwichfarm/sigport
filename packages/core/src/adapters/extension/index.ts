@@ -13,7 +13,7 @@ export interface ExtensionOptions extends AppsOptions {
 
 /**
  * Whether a page has a signing extension (NIP-07) that is not a wallet
- * wearing its other hat: OneKey and OKX also put their provider at
+ * wearing its other hat: OneKey and OKX Wallet also put a provider at
  * `window.nostr`, and that alone does not count.
  */
 export function hasSigningExtension(scope: PageScope): boolean {

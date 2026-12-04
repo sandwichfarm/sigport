@@ -17,7 +17,7 @@ hero:
 
 features:
   - title: Nine ways in
-    details: NIP-07 extensions, NIP-46 remote signers, passkeys, MetaMask Snaps, OKX, OneKey, a local encrypted key, read-only, and a throwaway guest key.
+    details: NIP-07 extensions, NIP-46 remote signers, passkeys, MetaMask Snaps, OneKey, a local encrypted key, read-only, and a throwaway guest key.
   - title: Ranked for the person in front of it
     details: sigport reads the page without prompting. An installed extension goes first, then detected wallets; a newcomer is offered a passkey first.
   - title: Every layer is yours

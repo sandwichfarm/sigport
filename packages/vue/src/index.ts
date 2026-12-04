@@ -114,7 +114,7 @@ function wrapper(tag: 'sigport-signin' | 'sigport-button', name: string) {
  *
  * @example
  * ```vue
- * <SignIn exclude="okx,onekey" app-name="My app" @signin="onSignIn" />
+ * <SignIn exclude="metamask,onekey" app-name="My app" @signin="onSignIn" />
  * ```
  */
 export const SignIn = wrapper('sigport-signin', 'SigportSignIn');

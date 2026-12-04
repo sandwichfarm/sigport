@@ -17,7 +17,7 @@ class MemoryStorage {
 
 describe('choosing adapters', () => {
   it('includes all, then excludes some', () => {
-    expect(all({ exclude: ['okx', 'onekey'] }).map((a) => a.id)).toEqual(['extension', 'remote', 'metamask', 'passkey', 'local', 'readonly', 'guest']);
+    expect(all({ exclude: ['metamask', 'onekey'] }).map((a) => a.id)).toEqual(['extension', 'remote', 'passkey', 'local', 'readonly', 'guest']);
   });
 
   it('includes exactly the ones named', () => {
