@@ -1,0 +1,40 @@
+diff --git a/src/registry.json b/src/registry.json
+index 887ae4d..65ca129 100644
+--- a/src/registry.json
++++ b/src/registry.json
+@@ -5867,6 +5867,35 @@
+           }
+         }
+       }
++    },
++    "npm:@sigport/nostr-snap": {
++      "id": "npm:@sigport/nostr-snap",
++      "metadata": {
++        "name": "sigport Nostr Signer",
++        "author": {
++          "name": "sigport",
++          "website": "https://sigport.dev/"
++        },
++        "website": "https://sigport.dev/docs/guide/metamask-snap",
++        "summary": "Sign in to Nostr apps with a key derived from your wallet's recovery phrase.",
++        "description": "sigport Nostr Signer gives you a Nostr identity inside MetaMask. The key is derived from your Secret Recovery Phrase at the NIP-06 path (m/44'/1237'/0'/0/0), so any NIP-06 Nostr client restored from the same phrase shows the same identity. The key is derived on each request and never stored.\n\nNostr apps that you connect can read your public key, ask you to sign events, and encrypt and decrypt messages (NIP-44 and NIP-04), with the same methods as Nostr browser extensions (NIP-07). Every signature asks for your approval, in a dialog that names the site, the kind of event, and its content. Other Snaps cannot call it.\n\nIt works with any app that uses sigport, an open-source Nostr sign-in library, and with any app that calls its documented methods.",
++        "category": "interoperability",
++        "support": {
++          "contact": "https://github.com/sigport/sigport/issues",
++          "knowledgeBase": "https://sigport.dev/docs/guide/metamask-snap"
++        },
++        "sourceCode": "https://github.com/sigport/sigport/tree/main/packages/snap",
++        "screenshots": [
++          "./images/@sigport/nostr-snap/1.png",
++          "./images/@sigport/nostr-snap/2.png",
++          "./images/@sigport/nostr-snap/3.png"
++        ]
++      },
++      "versions": {
++        "0.1.0": {
++          "checksum": "mLZ/807pJTIWgk45Vfp1nKEM40h+uAaRNlyTVztXSDo="
++        }
++      }
+     }
+   },
+   "blockedSnaps": [

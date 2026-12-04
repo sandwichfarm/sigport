@@ -36,7 +36,7 @@ export interface AllOptions {
  *
  * @example
  * ```ts
- * createSigport({ adapters: all({ exclude: ['okx', 'onekey'], metamask: { snapId: 'npm:@example/nostr-snap' } }) });
+ * createSigport({ adapters: all({ exclude: ['okx', 'onekey'], metamask: { snapId: 'npm:@sigport/nostr-snap' } }) });
  * ```
  */
 export function all(options: AllOptions = {}): Adapter[] {

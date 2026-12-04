@@ -1,0 +1,35 @@
+{
+  "version": "0.1.0",
+  "description": "Sign in to Nostr apps with a key derived from your wallet's seed.",
+  "proposedName": "sigport Nostr Signer",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sigport/sigport.git",
+    "directory": "packages/snap"
+  },
+  "source": {
+    "shasum": "mLZ/807pJTIWgk45Vfp1nKEM40h+uAaRNlyTVztXSDo=",
+    "location": {
+      "npm": {
+        "filePath": "dist/bundle.js",
+        "iconPath": "images/icon.svg",
+        "packageName": "@sigport/nostr-snap",
+        "registry": "https://registry.npmjs.org/"
+      }
+    }
+  },
+  "initialPermissions": {
+    "endowment:rpc": {
+      "dapps": true,
+      "snaps": false
+    },
+    "snap_dialog": {},
+    "snap_getBip44Entropy": [
+      {
+        "coinType": 1237
+      }
+    ]
+  },
+  "platformVersion": "13.0.0",
+  "manifestVersion": "0.1"
+}

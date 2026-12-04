@@ -40,6 +40,7 @@ metamask({ snapId?, logo? });
 
 - **Detection:** MetaMask is found by EIP-6963 announcement, never through `window.ethereum`. Without `snapId` it is listed as "Not ready yet". If it is too old for Snaps, it shows "Needs an update".
 - **Signing in:** one click. MetaMask asks to install the Snap the first time.
+- **The Snap:** sigport's own is `npm:@sigport/nostr-snap`. It isn't the default, because release MetaMask installs it only once MetaMask allowlists it. Until then it runs in MetaMask Flask. See [The MetaMask Snap](../guide/metamask-snap).
 
 ## onekey, okx
 
