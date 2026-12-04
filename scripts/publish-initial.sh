@@ -21,10 +21,11 @@ say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 fail() { printf '\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
 
 say "Checking the tree"
-[[ "$(git branch --show-current)" == main ]] || fail "Switch to main first."
+branch=${BRANCH:-main}  # BRANCH=<name> only to try the dry run from another branch
+[[ "$(git branch --show-current)" == "$branch" ]] || fail "Switch to $branch first."
 [[ -z "$(git status --porcelain)" ]] || fail "The tree has uncommitted changes."
-git fetch -q origin main
-[[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] || fail "main differs from origin/main; pull or push first."
+git fetch -q origin "$branch"
+[[ "$(git rev-parse HEAD)" == "$(git rev-parse "origin/$branch")" ]] || fail "$branch differs from origin/$branch; pull or push first."
 
 say "Installing, building and testing"
 pnpm install --frozen-lockfile
