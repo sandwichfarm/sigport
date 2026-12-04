@@ -4,8 +4,8 @@ Headless Nostr sign-in: adapters for NIP-07 extensions, NIP-46 remote signers, p
 
 Part of [sigport](https://github.com/sandwichfarm/sigport): Nostr sign-in for any web app.
 
-- [Getting started](https://sandwichfarm.github.io/sigport/docs/guide/getting-started)
-- [Frameworks](https://sandwichfarm.github.io/sigport/docs/guide/frameworks)
-- [API reference](https://sandwichfarm.github.io/sigport/docs/reference/api)
+- [Getting started](https://sigport.dev/docs/guide/getting-started)
+- [Frameworks](https://sigport.dev/docs/guide/frameworks)
+- [API reference](https://sigport.dev/docs/reference/api)
 
 MIT licensed.

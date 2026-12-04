@@ -9,7 +9,7 @@ const pages = [
 ];
 const head = readFileSync(join(root, 'site/public/llms.txt'), 'utf8');
 const body = pages
-  .map((page) => `\n\n---\n\nSource: https://sandwichfarm.github.io/sigport/docs/${page.replace(/\.md$/, '')}\n\n${readFileSync(join(root, 'docs', page), 'utf8').replace(/<Demo[^>]*\/>\n?/g, '')}`)
+  .map((page) => `\n\n---\n\nSource: https://sigport.dev/docs/${page.replace(/\.md$/, '')}\n\n${readFileSync(join(root, 'docs', page), 'utf8').replace(/<Demo[^>]*\/>\n?/g, '')}`)
   .join('');
 writeFileSync(join(root, 'site/public/llms-full.txt'), head + body);
 console.log('llms-full.txt written');

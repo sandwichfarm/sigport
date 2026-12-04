@@ -4,21 +4,21 @@
 
 ## Start here
 
-- [Getting started](https://sandwichfarm.github.io/sigport/docs/guide/getting-started): install `@sigport/elements` and add `<sigport-signin>`
-- [Choosing sign-in methods](https://sandwichfarm.github.io/sigport/docs/guide/choosing-methods): `all({ exclude })` or an explicit list of adapters
-- [Frameworks](https://sandwichfarm.github.io/sigport/docs/guide/frameworks): React, Vue, Svelte, Solid, Angular, plain HTML
-- [Your own UI](https://sandwichfarm.github.io/sigport/docs/guide/headless): the headless store and `describeRows`
-- [Theming and customizing](https://sandwichfarm.github.io/sigport/docs/guide/customize): `--sigport-*` tokens, parts, strings, subclassing
+- [Getting started](https://sigport.dev/docs/guide/getting-started): install `@sigport/elements` and add `<sigport-signin>`
+- [Choosing sign-in methods](https://sigport.dev/docs/guide/choosing-methods): `all({ exclude })` or an explicit list of adapters
+- [Frameworks](https://sigport.dev/docs/guide/frameworks): React, Vue, Svelte, Solid, Angular, plain HTML
+- [Your own UI](https://sigport.dev/docs/guide/headless): the headless store and `describeRows`
+- [Theming and customizing](https://sigport.dev/docs/guide/customize): `--sigport-*` tokens, parts, strings, subclassing
 
 ## Adapters
 
-- [Built-in adapters](https://sandwichfarm.github.io/sigport/docs/adapters/): extension, remote, metamask, onekey, okx, passkey, local, readonly, guest
-- [Writing an adapter](https://sandwichfarm.github.io/sigport/docs/adapters/writing): `defineAdapter({ id, kind, label, note, detect, connect | view })`
+- [Built-in adapters](https://sigport.dev/docs/adapters/): extension, remote, metamask, onekey, okx, passkey, local, readonly, guest
+- [Writing an adapter](https://sigport.dev/docs/adapters/writing): `defineAdapter({ id, kind, label, note, detect, connect | view })`
 
 ## Reference
 
-- [API](https://sandwichfarm.github.io/sigport/docs/reference/api)
-- [Errors](https://sandwichfarm.github.io/sigport/docs/reference/errors)
+- [API](https://sigport.dev/docs/reference/api)
+- [Errors](https://sigport.dev/docs/reference/errors)
 
 ## Agent skills
 
@@ -37,7 +37,7 @@ The `sigport-signin` event's `detail.account` is an applesauce IAccount with `pu
 
 ---
 
-Source: https://sandwichfarm.github.io/sigport/docs/guide/getting-started
+Source: https://sigport.dev/docs/guide/getting-started
 
 # Getting started
 
@@ -95,7 +95,7 @@ Accounts are remembered in `localStorage`, so a returning visitor finds theirs a
 
 ---
 
-Source: https://sandwichfarm.github.io/sigport/docs/guide/choosing-methods
+Source: https://sigport.dev/docs/guide/choosing-methods
 
 # Choosing sign-in methods
 
@@ -140,7 +140,7 @@ With attributes:
 <sigport-signin include="extension,remote,passkey"></sigport-signin>
 ```
 
-In code, import each adapter. Only those end up in your bundle:
+In code, import each adapter:
 
 ```ts
 import { createSigport } from '@sigport/core';
@@ -150,6 +150,21 @@ import { passkey } from '@sigport/core/adapters/passkey';
 
 const sigport = createSigport({ adapters: [extension(), remote(), passkey()] });
 ```
+
+### Keeping the rest out of your bundle
+
+`@sigport/elements/define` builds its default session from `all()`, so it brings every adapter with it. To ship only the adapters you import, register the elements from the main entry and give the panel your session:
+
+```ts
+import { SigportButton, SigportSignIn } from '@sigport/elements';
+
+customElements.define('sigport-signin', SigportSignIn);
+customElements.define('sigport-button', SigportButton);
+
+document.querySelector('sigport-signin')!.sigport = sigport;
+```
+
+The framework wrappers load `@sigport/elements/define`, so with them every adapter is bundled even when you pass a session.
 
 Then hand the session to the panel:
 
@@ -190,7 +205,7 @@ To change the order, pass `plan` to `createSigport`. See the [API reference](../
 
 ---
 
-Source: https://sandwichfarm.github.io/sigport/docs/guide/frameworks
+Source: https://sigport.dev/docs/guide/frameworks
 
 # Frameworks
 
@@ -199,7 +214,7 @@ Every framework package does two things:
 1. Wraps `<sigport-signin>` and `<sigport-button>` as native components.
 2. Binds the headless store to the framework's own reactivity, for [your own UI](./headless).
 
-The wrappers register the custom elements in the browser only, so server rendering is safe.
+The React, Vue and Svelte wrappers register the custom elements in the browser only, so server rendering is safe. The Solid wrapper creates its element while rendering, so render it on the client only (in SolidStart, with `clientOnly`).
 
 ## React
 
@@ -272,11 +287,11 @@ npm i @sigport/svelte
   import { all } from '@sigport/core/all';
 
   const sigport = createSigport({ adapters: all() });
-  const state = sigportStore(sigport);
+  const session = sigportStore(sigport);
 </script>
 
-{#if $state.active}
-  <p>Signed in as {$state.active.pubkey}</p>
+{#if $session.active}
+  <p>Signed in as {$session.active.pubkey}</p>
 {:else}
   <SignIn {sigport} appName="My app" onsignin={(account) => console.log(account)} />
 {/if}
@@ -336,7 +351,7 @@ In Astro, put the import in a `<script>` tag (Astro bundles it for the browser),
 
 ---
 
-Source: https://sandwichfarm.github.io/sigport/docs/guide/headless
+Source: https://sigport.dev/docs/guide/headless
 
 # Your own UI
 
@@ -444,7 +459,7 @@ function Picker({ sigport }) {
 
 ---
 
-Source: https://sandwichfarm.github.io/sigport/docs/guide/customize
+Source: https://sigport.dev/docs/guide/customize
 
 # Theming and customizing
 
@@ -538,7 +553,7 @@ If you need different markup altogether, build [your own UI](./headless) on the 
 
 ---
 
-Source: https://sandwichfarm.github.io/sigport/docs/guide/skills
+Source: https://sigport.dev/docs/guide/skills
 
 # Agent skills
 
@@ -560,7 +575,7 @@ The skills live in [`skills/`](https://github.com/sandwichfarm/sigport/tree/main
 
 ---
 
-Source: https://sandwichfarm.github.io/sigport/docs/guide/kernl
+Source: https://sigport.dev/docs/guide/kernl
 
 # Coming from kernl
 
@@ -598,7 +613,7 @@ The account `type` strings are unchanged, so saved accounts restore as they are.
 
 ---
 
-Source: https://sandwichfarm.github.io/sigport/docs/adapters/index
+Source: https://sigport.dev/docs/adapters/index
 
 # Built-in adapters
 
@@ -704,7 +719,7 @@ guest({ label?, note?, name? });
 
 ---
 
-Source: https://sandwichfarm.github.io/sigport/docs/adapters/writing
+Source: https://sigport.dev/docs/adapters/writing
 
 # Writing an adapter
 
@@ -872,7 +887,7 @@ expect(sigport.getState().active?.pubkey).toBe(expected);
 
 ---
 
-Source: https://sandwichfarm.github.io/sigport/docs/reference/api
+Source: https://sigport.dev/docs/reference/api
 
 # API
 
@@ -994,7 +1009,7 @@ Attributes: `app-name`, `include`, `exclude`, `snap-id`, `relays`, `namespace`, 
 
 ---
 
-Source: https://sandwichfarm.github.io/sigport/docs/reference/errors
+Source: https://sigport.dev/docs/reference/errors
 
 # Errors
 

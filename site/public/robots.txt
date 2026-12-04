@@ -35,4 +35,4 @@ Allow: /
 User-agent: CCBot
 Allow: /
 
-Sitemap: https://sandwichfarm.github.io/sigport/sitemap.xml
+Sitemap: https://sigport.dev/sitemap.xml
