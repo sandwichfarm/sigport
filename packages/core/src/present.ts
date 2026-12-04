@@ -26,7 +26,7 @@ export interface Row {
   readonly side?: Side;
 }
 
-const DEFAULT_NOTES = { missing: 'Not installed', outdated: 'Needs an update', unsupported: "Can't sign here" } as const;
+const DEFAULT_NOTES = { missing: 'Not installed', outdated: 'Needs an update', unsupported: "Can't sign here", possible: 'Not connected yet' } as const;
 
 /**
  * Describe one planned option as a row.
@@ -45,7 +45,9 @@ export function describeRow(sigport: Sigport, option: PlannedOption, state: Sigp
   if (!adapter) return undefined;
   const hasCatalog = Boolean(adapter.catalog?.length);
   const installed = state.installed[adapter.id]?.map((id) => adapter.catalog?.find((entry) => entry.id === id)?.name).filter(Boolean) ?? [];
-  const note = option.usable
+  const note = option.usable && option.state === 'possible'
+    ? (adapter.notes?.possible ?? DEFAULT_NOTES.possible)
+    : option.usable
     ? installed.length && adapter.kind === 'extension'
       ? `${installed.join(', ')} is ready in this browser`
       : adapter.note

@@ -335,7 +335,7 @@ export function createSigport(options: SigportOptions): Sigport {
     async choose(id) {
       const adapter = byId.get(id);
       if (!adapter) return;
-      const usable = (state.availability[id] ?? 'ready') === 'ready';
+      const usable = ['ready', 'possible'].includes(state.availability[id] ?? 'ready');
       if (!usable) {
         if (adapter.catalog?.length) sigport.openCatalog(id);
         return;
