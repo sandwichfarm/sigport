@@ -7,7 +7,13 @@ const list = (value: string | undefined): string[] | undefined => value?.split('
 
 // Components configured by attributes get every built-in adapter, minus `exclude`, or only `include`.
 SigportSignIn.createDefault = (element) => {
-  const limit = element.appsLimit !== undefined && !Number.isNaN(element.appsLimit) ? element.appsLimit : undefined;
+  const limit = element.appsLimit;
+  const monitors = list(element.relayMonitors);
+  const authors = list(element.monitorPubkeys);
+  // Relay suggestions (NIP-66) are off unless asked for.
+  const suggestions = element.suggestRelays
+    ? { ...(monitors?.length ? { monitors } : {}), ...(authors?.length ? { authors } : {}), ...(element.monitorMaxAge ? { maxAge: element.monitorMaxAge } : {}) }
+    : undefined;
   // The same apps settings for every adapter that lists apps.
   const apps = {
     ...(element.hideApps ? { apps: false as const } : {}),
@@ -24,6 +30,8 @@ SigportSignIn.createDefault = (element) => {
     ...(element.exclude ? { exclude: list(element.exclude)! } : {}),
     ...(element.appName ? { app: { name: element.appName } } : {}),
     ...(element.namespace ? { namespace: element.namespace } : {}),
+    ...(element.relayTimeout !== undefined && Number.isFinite(element.relayTimeout) ? { relayTimeoutMs: element.relayTimeout } : {}),
+    ...(suggestions ? { relaySuggestions: suggestions } : {}),
   });
 };
 

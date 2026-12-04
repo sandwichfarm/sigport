@@ -9,10 +9,39 @@ import { ICONS } from '../_shared/icons.js';
 /** The relays a pairing code asks the signer to answer on, unless told otherwise. */
 export const DEFAULT_PAIRING_RELAYS: readonly string[] = ['wss://relay.nsec.app', 'wss://relay.damus.io', 'wss://nos.lol'];
 
+/**
+ * Resolves when `url` has been disconnected for `afterMs` in a row, so a brief
+ * reconnect does not replace a code someone is scanning. Never resolves if the
+ * pool cannot say.
+ */
+function relayLost(pool: unknown, url: string, afterMs: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const relay = (pool as { relay?: (url: string) => { connected$?: { subscribe(next: (up: boolean) => void): { unsubscribe(): void } } } } | undefined)?.relay?.(url);
+    if (!relay?.connected$) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let seenUp = false;
+    const subscription = relay.connected$.subscribe((up) => {
+      if (up) {
+        seenUp = true;
+        clearTimeout(timer);
+        timer = undefined;
+      } else if (seenUp && !timer) {
+        timer = setTimeout(() => {
+          subscription.unsubscribe();
+          resolve();
+        }, afterMs);
+      }
+    });
+    signal.addEventListener('abort', () => (clearTimeout(timer), subscription.unsubscribe()), { once: true });
+  });
+}
+
 /** What `remote()` is told. `apps` are the signer apps in its view: `signers` from `@sigport/apps` by default. */
 export interface RemoteOptions extends AppsOptions {
-  /** Relays for the pairing code. */
+  /** Relays for the pairing code, tried in order: the first that answers is used, and the next one if it drops. */
   readonly relays?: readonly string[];
+  /** How long the relay may be unreachable while waiting before the code moves to the next relay, in ms. 5000 by default. */
+  readonly dropAfterMs?: number;
   /** The relay pool signers talk through. A new `RelayPool` by default. Kernl passes its own. */
   readonly pool?: ConstructorParameters<typeof NostrConnectSigner>[0]['pool'];
   /** Show the pairing code as soon as the view opens. `false` waits for a click on `Show a pairing code`. Default `true`. */
@@ -70,8 +99,10 @@ export const remote = (options: RemoteOptions = {}) => {
       pairing: {
         label: 'Show a pairing code',
         auto: options.autoPairing ?? true,
-        start: async ({ signal }) => {
-          const relays = [...(options.relays ?? DEFAULT_PAIRING_RELAYS)];
+        relays: options.relays ?? DEFAULT_PAIRING_RELAYS,
+        start: async ({ signal, relay }) => {
+          // sigport checked the relays and passes the one that answered.
+          const relays = relay ? [relay] : [...(options.relays ?? DEFAULT_PAIRING_RELAYS)];
           const signer = new NostrConnectSigner({ relays, ...(options.pool ? { pool: options.pool } : {}) });
           const uri = signer.getNostrConnectURI({ name: app.name, ...(app.url ? { url: app.url } : {}), ...(app.image ? { image: app.image } : {}) });
           // Stopped before a signer answered: close the relay subscription it was listening on.
@@ -82,7 +113,7 @@ export const remote = (options: RemoteOptions = {}) => {
           })();
           // Going back aborts the wait; nobody needs to hear about it.
           account.catch(() => undefined);
-          return { uri, account };
+          return { uri, account, ...(relay ? { lost: relayLost(options.pool ?? NostrConnectSigner.pool, relay, options.dropAfterMs ?? 5000, signal) } : {}) };
         },
       },
     }),

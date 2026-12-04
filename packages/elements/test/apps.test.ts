@@ -18,7 +18,7 @@ describe('apps and pairing settings', () => {
     const real = remote();
     const view = real.view as (app: never) => View;
     const pairsLocally = { ...real, view: (app: never) => ({ ...view(app), pairing: { ...view(app).pairing!, start: async () => (starts++, { uri: 'nostrconnect://test', account: new Promise<never>(() => undefined) }) } }) };
-    const session = createSigport({ adapters: [pairsLocally], storage: null, scope: {} as PageScope });
+    const session = createSigport({ adapters: [pairsLocally], storage: null, scope: {} as PageScope, probeRelay: async () => 5 });
     element.sigport = session;
     document.body.append(element);
     await element.updateComplete;
@@ -26,7 +26,7 @@ describe('apps and pairing settings', () => {
     await tick();
     await element.updateComplete;
     expect(starts).toBe(1);
-    expect(root(element).querySelector('figure.qr > svg')).not.toBeNull();
+    expect(root(element).querySelector('.qr-code > svg')).not.toBeNull();
   });
 
   it('manual-pairing waits for the click', async () => {

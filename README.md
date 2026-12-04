@@ -99,7 +99,7 @@ all({ exclude: ['okx', 'onekey'] });       // all, minus some
 
 With the elements, use attributes instead: `exclude="okx,onekey"` or `include="extension,remote,passkey"`.
 
-The extension and signer app lists are JSON files in [`@sigport/apps`](packages/apps). Hide them (`hide-apps`), show a few before "Show more" (`apps-limit="3"`), or edit them per app with `apps`. The remote signer shows its QR code as soon as it opens; `manual-pairing` waits for a click instead. See [Apps and pairing](https://sigport.dev/docs/guide/apps).
+The extension and signer app lists are JSON files in [`@sigport/apps`](packages/apps). Hide them (`hide-apps`), or edit them per app with `apps`. By default the panel lists as many as fit in the window (`apps-limit="auto"`) and puts the rest behind "Show more"; a number fixes the count. The remote signer checks its relays, then shows its QR code as soon as it opens; on a phone, tapping the code opens the signer app. People can change the relays, with optional suggestions from relay monitors (`suggest-relays`, NIP-66). See [Apps and pairing](https://sigport.dev/docs/guide/apps).
 
 To keep the other adapters out of your bundle, pass the session to the panel yourself and register the elements from `@sigport/elements`, not `@sigport/elements/define` (which imports them all). [Choosing sign-in methods](https://sigport.dev/docs/guide/choosing-methods#only-the-ones-you-name) shows how.
 

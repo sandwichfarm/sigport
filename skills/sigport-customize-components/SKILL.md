@@ -27,8 +27,10 @@ sigport-signin, sigport-button {
 - **Dark mode:** `theme="auto"` (the default) follows the system. `theme="dark"` or `theme="light"` forces one. To restyle dark mode, set the tokens under `sigport-signin[theme='dark']`.
 - **No card chrome:** the `bare` attribute removes it, so the panel sits inside your own card or modal.
 - **Hide "Secured by sigport":** `hide-footer`.
-- **App lists:** `hide-apps` hides the extension and signer app lists, `apps-limit="3"` shows three before a `Show more` button, `apps-more="Show {count} more"` sets its words.
-- **Pairing code:** shown as soon as the remote signer opens. `manual-pairing` waits for a click instead.
+- **App lists:** `hide-apps` hides the extension and signer app lists. `apps-limit` is `auto` by default (as many as fit the window, at least two), a number (`apps-limit="3"`) or `none` (all). `apps-more="Show {count} more"` sets the button's words.
+- **Tight spaces:** `compact` makes the remote signer view shorter (smaller code, copy beside the relay, visually hidden field labels).
+- **Pairing code:** shown as soon as the remote signer opens, after its relays are checked (first that answers wins; `relay-timeout` in ms). On a phone, tapping the code opens the signer app. `manual-pairing` waits for a click instead.
+- **Pairing relays:** people change them from the `Change` button under the code; their choice is remembered. `suggest-relays` turns on NIP-66 suggestions; `relay-monitors`, `monitor-pubkeys` (comma separated) and `monitor-max-age="12h"` tune them. Suggestions fail silently.
 
 ## 2. CSS parts
 

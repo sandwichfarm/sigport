@@ -75,16 +75,30 @@ export interface SignInProps {
   readonly snapId?: string;
   /** Hide the lists of extensions and signer apps. */
   readonly hideApps?: boolean;
-  /** How many apps to list before `Show more`. */
-  readonly appsLimit?: number;
+  /** How many apps to list before `Show more`: a number, `'auto'` (fit the window, the default) or `'none'`. */
+  readonly appsLimit?: number | 'auto' | 'none';
   /** The words on the `Show more` button. `{count}` is the number hidden. */
   readonly appsMore?: string;
   /** Wait for a click before showing the remote signer's pairing code. */
   readonly manualPairing?: boolean;
+  /** A shorter layout for tight spaces. */
+  readonly compact?: boolean;
+  /** How long each pairing relay gets to answer, in ms. */
+  readonly relayTimeout?: number;
+  /** Suggest relays from relay monitors (NIP-66) when a relay is typed. */
+  readonly suggestRelays?: boolean;
+  /** Relays that carry monitor reports. */
+  readonly relayMonitors?: string | readonly string[];
+  /** Only trust these monitor pubkeys (hex). */
+  readonly monitorPubkeys?: string | readonly string[];
+  /** Ignore monitor reports older than this, such as `12h`. */
+  readonly monitorMaxAge?: string;
   readonly strings?: Partial<Strings>;
   readonly bare?: boolean;
   readonly className?: string;
 }
+
+const joined = (value: string | readonly string[]): string => (typeof value === 'string' ? value : value.join(','));
 
 function useElement(tag: 'sigport-signin' | 'sigport-button', props: SignInProps): ReactElement {
   const ref = useRef<SigportSignIn | null>(null);
@@ -124,6 +138,12 @@ function useElement(tag: 'sigport-signin' | 'sigport-button', props: SignInProps
     ...(props.appsLimit !== undefined ? { 'apps-limit': String(props.appsLimit) } : {}),
     ...(props.appsMore ? { 'apps-more': props.appsMore } : {}),
     ...(props.manualPairing ? { 'manual-pairing': '' } : {}),
+    ...(props.compact ? { compact: '' } : {}),
+    ...(props.relayTimeout !== undefined ? { 'relay-timeout': String(props.relayTimeout) } : {}),
+    ...(props.suggestRelays ? { 'suggest-relays': '' } : {}),
+    ...(props.relayMonitors ? { 'relay-monitors': joined(props.relayMonitors) } : {}),
+    ...(props.monitorPubkeys ? { 'monitor-pubkeys': joined(props.monitorPubkeys) } : {}),
+    ...(props.monitorMaxAge ? { 'monitor-max-age': props.monitorMaxAge } : {}),
     ...(props.bare ? { bare: '' } : {}),
     ...(props.className ? { class: props.className } : {}),
   });

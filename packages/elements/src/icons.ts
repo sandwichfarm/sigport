@@ -17,4 +17,6 @@ export const PATHS = {
   copy: ['M9 9h10v10H9z', 'M5 15V5h10'],
   refresh: ['M20 11a8 8 0 1 0-2.3 5.7', 'M20 5v6h-6'],
   close: ['M6 6l12 12', 'M18 6L6 18'],
+  grip: ['M9 6h.01', 'M9 12h.01', 'M9 18h.01', 'M15 6h.01', 'M15 12h.01', 'M15 18h.01'],
+  tap: ['M7 17L17 7', 'M8 7h9v9'],
 } as const;

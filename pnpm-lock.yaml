@@ -100,6 +100,9 @@ importers:
       applesauce-signers:
         specifier: ^7.3.0
         version: 7.3.0(@capacitor/core@9.0.0)(typescript@6.0.3)
+      nostr-tools:
+        specifier: ^2.26.1
+        version: 2.26.1(typescript@6.0.3)
 
   packages/react:
     dependencies:

@@ -101,8 +101,9 @@ export interface CatalogRows {
 }
 
 /**
- * An adapter's apps, the installed ones first, split at the adapter's
- * `catalogLimit` (or `options.limit`). An installed app is never hidden.
+ * An adapter's apps, the installed ones first, split at `options.limit` or the
+ * adapter's numeric `catalogLimit`. An installed app is never hidden. (`'auto'`
+ * needs a layout to measure, so the UI works it out and passes `limit`.)
  *
  * @example
  * ```ts
@@ -115,7 +116,7 @@ export function describeCatalog(sigport: Sigport, adapterId: string, state: Sigp
   const installed = new Set(state.installed[adapterId] ?? []);
   const rows = (adapter?.catalog ?? []).map((app) => ({ ...app, installed: installed.has(app.id) }));
   const sorted = [...rows.filter((row) => row.installed), ...rows.filter((row) => !row.installed)];
-  const limit = options.limit ?? adapter?.catalogLimit;
+  const limit = options.limit ?? (typeof adapter?.catalogLimit === 'number' ? adapter.catalogLimit : undefined);
   const cut = options.expanded || limit === undefined ? sorted.length : Math.max(limit, installed.size);
   // Hiding only one app would take as much room as showing it.
   const shownCount = sorted.length - cut <= 1 ? sorted.length : cut;

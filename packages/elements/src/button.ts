@@ -1,7 +1,7 @@
 import { describeAccount, type Sigport, type SigportState } from '@sigport/core';
 import { LitElement, css, html, nothing, type TemplateResult } from 'lit';
 import { icon, PATHS } from './icons.js';
-import { SigportSignIn } from './signin.js';
+import { SigportSignIn, appsLimitConverter, type AppsLimit } from './signin.js';
 import { DEFAULT_STRINGS, type Strings } from './strings.js';
 import { styles } from './styles.js';
 
@@ -40,9 +40,15 @@ export class SigportButton extends LitElement {
     relays: {},
     namespace: {},
     hideApps: { type: Boolean, attribute: 'hide-apps' },
-    appsLimit: { type: Number, attribute: 'apps-limit' },
+    appsLimit: { attribute: 'apps-limit', converter: appsLimitConverter },
+    relayTimeout: { type: Number, attribute: 'relay-timeout' },
+    suggestRelays: { type: Boolean, attribute: 'suggest-relays' },
+    relayMonitors: { attribute: 'relay-monitors' },
+    monitorPubkeys: { attribute: 'monitor-pubkeys' },
+    monitorMaxAge: { attribute: 'monitor-max-age' },
     appsMore: { attribute: 'apps-more' },
     manualPairing: { type: Boolean, attribute: 'manual-pairing' },
+    compact: { type: Boolean },
     state: { state: true },
   };
 
@@ -56,9 +62,15 @@ export class SigportButton extends LitElement {
   declare relays: string | undefined;
   declare namespace: string | undefined;
   declare hideApps: boolean;
-  declare appsLimit: number | undefined;
+  declare appsLimit: AppsLimit | undefined;
+  declare relayTimeout: number | undefined;
+  declare suggestRelays: boolean;
+  declare relayMonitors: string | undefined;
+  declare monitorPubkeys: string | undefined;
+  declare monitorMaxAge: string | undefined;
   declare appsMore: string | undefined;
   declare manualPairing: boolean;
+  declare compact: boolean;
   declare protected state: SigportState | undefined;
 
   private unsubscribe: (() => void) | undefined;
@@ -71,6 +83,8 @@ export class SigportButton extends LitElement {
     this.theme = 'auto';
     this.hideApps = false;
     this.manualPairing = false;
+    this.compact = false;
+    this.suggestRelays = false;
   }
 
   override connectedCallback(): void {
@@ -132,7 +146,7 @@ export class SigportButton extends LitElement {
         <div class="wrap">
           <button type="button" class="close" aria-label=${t.close} @click=${() => this.close()}>${icon(PATHS.close)}</button>
           ${this.sigport
-            ? html`<sigport-signin .sigport=${this.sigport} .strings=${this.strings} theme=${this.theme} ?hide-apps=${this.hideApps} .appsLimit=${this.appsLimit} .appsMore=${this.appsMore} @sigport-signin=${() => this.close()}></sigport-signin>`
+            ? html`<sigport-signin .sigport=${this.sigport} .strings=${this.strings} theme=${this.theme} ?hide-apps=${this.hideApps} .appsLimit=${this.appsLimit} .appsMore=${this.appsMore} ?compact=${this.compact} @sigport-signin=${() => this.close()}></sigport-signin>`
             : nothing}
         </div>
       </dialog>

@@ -41,12 +41,20 @@ export interface SignInProps {
   readonly appName?: string;
   readonly snapId?: string;
   readonly hideApps?: boolean;
-  readonly appsLimit?: number;
+  readonly appsLimit?: number | 'auto' | 'none';
   readonly appsMore?: string;
   readonly manualPairing?: boolean;
+  readonly compact?: boolean;
+  readonly relayTimeout?: number;
+  readonly suggestRelays?: boolean;
+  readonly relayMonitors?: string | readonly string[];
+  readonly monitorPubkeys?: string | readonly string[];
+  readonly monitorMaxAge?: string;
   readonly strings?: Partial<Strings>;
   readonly bare?: boolean;
 }
+
+const joined = (value: string | readonly string[] | undefined): string | undefined => (value === undefined || typeof value === 'string' ? value : value.join(','));
 
 function wrapper(tag: 'sigport-signin' | 'sigport-button') {
   return (props: SignInProps): JSX.Element => {
@@ -58,13 +66,15 @@ function wrapper(tag: 'sigport-signin' | 'sigport-button') {
       if (sigport) element.sigport = sigport;
       if (props.strings) element.strings = props.strings;
       element.setAttribute('theme', props.theme ?? 'auto');
-      for (const [name, value] of [['include', props.include], ['exclude', props.exclude], ['app-name', props.appName], ['snap-id', props.snapId], ['apps-limit', props.appsLimit === undefined ? undefined : String(props.appsLimit)], ['apps-more', props.appsMore]] as const) {
+      for (const [name, value] of [['include', props.include], ['exclude', props.exclude], ['app-name', props.appName], ['snap-id', props.snapId], ['apps-limit', props.appsLimit === undefined ? undefined : String(props.appsLimit)], ['apps-more', props.appsMore], ['relay-timeout', props.relayTimeout === undefined ? undefined : String(props.relayTimeout)], ['relay-monitors', joined(props.relayMonitors)], ['monitor-pubkeys', joined(props.monitorPubkeys)], ['monitor-max-age', props.monitorMaxAge]] as const) {
         if (value) element.setAttribute(name, value);
         else element.removeAttribute(name);
       }
       element.toggleAttribute('bare', Boolean(props.bare));
       element.toggleAttribute('hide-apps', Boolean(props.hideApps));
       element.toggleAttribute('manual-pairing', Boolean(props.manualPairing));
+      element.toggleAttribute('suggest-relays', Boolean(props.suggestRelays));
+      element.toggleAttribute('compact', Boolean(props.compact));
     });
     const signIn = (event: Event) => props.onSignIn?.((event as CustomEvent<SignInDetail>).detail.account);
     const signOut = () => props.onSignOut?.();

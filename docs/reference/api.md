@@ -19,6 +19,9 @@ const sigport = createSigport(options);
 | `plan` | `(detected) => Plan` | `planSignIn` |
 | `scope` | `PageScope` | `globalThis` |
 | `waitMs` | `number` | `300`: how long wallets get to announce themselves |
+| `relayTimeoutMs` | `number` | `4000`: how long each pairing relay gets to answer before the next is tried |
+| `relaySuggestions` | `boolean \| RelaySuggestionOptions` | off. Suggest relays from relay monitors (NIP-66) where a relay is typed. See [Pairing relays](../guide/apps#pairing-relays) |
+| `probeRelay` | `(url, timeoutMs, signal) => Promise<ms>` | opens a WebSocket. Replace it in tests |
 | `onSignIn` | `(account) => void` | |
 | `onSignOut` | `() => void` | |
 
@@ -34,9 +37,15 @@ Nothing touches the page until `detect()` runs, so a session is safe to create d
 | `recheck()` | Reads the page again |
 | `choose(id)` | What a row does: one-click sign-in, or open the view or catalog |
 | `openCatalog(id)` | Opens an adapter's list of apps |
-| `back()` | Back to the list; stops pairing |
+| `back()` | Back to the list, stopping pairing. From the relays screen, back to its view, still pairing |
 | `run(actionId, values)` | Runs an action of the open view |
-| `startPairing()` | Shows the open view's pairing code and waits for the signer. Opening a view starts it unless its `pairing.auto` is `false` |
+| `startPairing()` | Checks the pairing relays in order, shows a code for the first that answers, and waits for the signer. Opening a view starts it unless its `pairing.auto` is `false` |
+| `pairingRelays(id?)` | The relays the pairing uses: the person's own choice, else the adapter's |
+| `pairingRelaysChanged(id?)` | Whether the person changed them |
+| `openRelays()` | Opens the relays screen of the open view |
+| `setPairingRelays(urls \| null)` | Uses and remembers these relays (at `<namespace>:pairing-relays:v1:<id>`), then makes a new code. `null` goes back to the adapter's |
+| `checkRelay(url)` | `{ ok, ms? }`: whether a relay answers, and how fast |
+| `suggestsRelays`, `suggestRelays(query, limit?)` | Whether suggestions are on; relays matching what was typed, from relay monitors. `[]` when off or unavailable |
 | `signInWith(account)` | Signs in with an account made elsewhere |
 | `resume(account)` | Signs in with a remembered account, unlocking it if needed |
 | `signOut()` | Signs out; the account stays remembered |
@@ -54,8 +63,8 @@ Nothing touches the page until `detect()` runs, so a session is safe to create d
 | `plan` | `{ shown: PlannedOption[], others: PlannedOption[] } \| null` |
 | `availability` | `Record<id, 'ready' \| 'missing' \| 'outdated' \| 'unsupported'>` |
 | `installed` | `Record<id, string[]>`: catalog apps found in the page |
-| `screen` | `{ name: 'list' } \| { name: 'view', adapter } \| { name: 'catalog', adapter } \| { name: 'unlock', adapter, account }` |
-| `pairing` | `{ uri: string \| null } \| null`: `uri` is `null` while the code is being made |
+| `screen` | `{ name: 'list' } \| { name: 'view', adapter } \| { name: 'catalog', adapter } \| { name: 'relays', adapter } \| { name: 'unlock', adapter, account }` |
+| `pairing` | `{ uri: string \| null, relay?, checks? } \| null`: `uri` is `null` while relays are checked and the code is made. `relay` is the relay the code names; `checks` is `{ url, status: 'waiting' \| 'checking' \| 'ok' \| 'failed', ms? }[]` |
 | `busy` | `boolean` |
 | `error` | `string \| null`, in plain words |
 | `accounts` | remembered `IAccount[]`, throwaways excluded |
@@ -92,6 +101,16 @@ The ranking, as a pure function.
 | `describeAccount(account)` | `{ name, via }` |
 | `describeError(reason, messages?)` | A sentence |
 
+## Relays
+
+| Export | Does |
+|---|---|
+| `relayAddress(text)` | `wss://host` from what was typed, or `null`. Only `wss://` (or `ws://` on localhost) |
+| `shortRelay(url)` | The address without `wss://`, for display |
+| `discoverRelays(options?, signal?)` | Relays from relay monitors (NIP-66). Never throws: `[]` when none answer |
+| `matchRelays(list, query, limit?)` | The suggestions matching what was typed |
+| `DEFAULT_RELAY_MONITORS` | `wss://relaypag.es`, `wss://relay.nostr.watch`, `wss://monitorlizard.nostr1.com` |
+
 ## Accounts
 
 | Export | |
@@ -113,4 +132,4 @@ The ranking, as a pure function.
 
 `@sigport/elements/define` registers `<sigport-signin>` and `<sigport-button>` with every built-in adapter.
 
-Attributes: `app-name`, `include`, `exclude`, `snap-id`, `relays`, `namespace`, `theme`, `bare`, `hide-footer`, `hide-apps`, `apps-limit`, `apps-more`, `manual-pairing`. Properties: `sigport`, `strings`. Events: `sigport-signin` (`detail.account`), `sigport-signout`.
+Attributes: `app-name`, `include`, `exclude`, `snap-id`, `relays`, `namespace`, `theme`, `bare`, `hide-footer`, `hide-apps`, `apps-limit` (a number, `auto` or `none`), `apps-more`, `manual-pairing`, `compact`, `relay-timeout`, `suggest-relays`, `relay-monitors`, `monitor-pubkeys`, `monitor-max-age`. Properties: `sigport`, `strings`. Events: `sigport-signin` (`detail.account`), `sigport-signout`.
