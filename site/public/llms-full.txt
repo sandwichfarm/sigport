@@ -6,7 +6,7 @@
 
 - [Getting started](https://sigport.dev/docs/guide/getting-started): install `@sigport/elements` and add `<sigport-signin>`
 - [Choosing sign-in methods](https://sigport.dev/docs/guide/choosing-methods): `all({ exclude })` or an explicit list of adapters
-- [Apps and pairing](https://sigport.dev/docs/guide/apps): the extension and signer app lists (`@sigport/apps`, JSON), `apps-limit`, `hide-apps`, `manual-pairing`
+- [Apps and pairing](https://sigport.dev/docs/guide/apps): the extension and signer app lists (`@sigport/apps`, JSON), `apps-limit` (number, `auto`, `none`), `hide-apps`, `compact`, `manual-pairing`; pairing relays with failover, `suggest-relays` (NIP-66)
 - [Frameworks](https://sigport.dev/docs/guide/frameworks): React, Vue, Svelte, Solid, Angular, plain HTML
 - [Your own UI](https://sigport.dev/docs/guide/headless): the headless store and `describeRows`
 - [Theming and customizing](https://sigport.dev/docs/guide/customize): `--sigport-*` tokens, parts, strings, subclassing
@@ -273,7 +273,9 @@ all({
 | Adapter option | Attribute | |
 |---|---|---|
 | `apps: false` | `hide-apps` | No apps section. A missing extension no longer opens a list; its row links to the download instead |
-| `appsLimit: 3` | `apps-limit="3"` | List three, then a `Show more` button. An installed app is always listed |
+| `appsLimit: 'auto'` | `apps-limit="auto"` | The default. As many as fit in the window, at least two, then a `Show more` button |
+| `appsLimit: 3` | `apps-limit="3"` | List three, then `Show more`. An installed app is always listed |
+| `appsLimit: 'none'` | `apps-limit="none"` | List them all |
 | `appsMore: 'All {count} apps'` | `apps-more="All {count} apps"` | The button's words. `{count}` is the number hidden |
 
 ```html
@@ -284,13 +286,17 @@ all({
 all({ remote: { appsLimit: 3 }, extension: { apps: false } });
 ```
 
+With `auto`, the panel measures how far the card runs past the bottom of the window and hides apps until it fits. It only shrinks while a screen is open, and measures again after a resize or on the next screen. Once someone presses `Show more`, the list stays open. A card that starts low on the page is measured as if scrolled near the top. For a tight space, `compact` also shortens the remote signer view.
+
 The attributes apply to every adapter that lists apps. The options set one adapter at a time. The button's default words are the `moreApps` string (`Show {count} more`), which you can replace through `strings`.
 
-In your own UI, `describeCatalog(sigport, id, state, { limit, expanded })` returns `{ shown, hidden, more }`, so you can draw the same button.
+In your own UI, `describeCatalog(sigport, id, state, { limit, expanded })` returns `{ shown, hidden, more }`, so you can draw the same button. `auto` needs a layout to measure, so work out the number yourself and pass it as `limit`.
 
 ## The pairing code
 
-Opening the remote signer shows its QR code straight away, and the panel waits for the signer while the person can still paste a `bunker://` code instead.
+Opening the remote signer checks its relays, then shows its QR code, and the panel waits for the signer while the person can still paste a `bunker://` code instead.
+
+The code is also a link. On a phone, tapping it opens the signer app with the code (`nostrconnect://`). If nothing opens after a moment, the panel says so and points to the signer apps, or to copying the code.
 
 To show a `Show a pairing code` button first, and make the code only when it is clicked:
 
@@ -300,7 +306,55 @@ To show a `Show a pairing code` button first, and make the code only when it is 
 
 An adapter of your own decides with `pairing.auto` in its view (default `true`).
 
-While the code is being made, `state.pairing` is `{ uri: null }`. Once it is ready, `state.pairing.uri` is the code to draw. Going back, or signing in another way, stops the wait.
+While relays are checked and the code is made, `state.pairing` is `{ uri: null, checks }`. Once it is ready, `state.pairing.uri` is the code to draw and `state.pairing.relay` the relay it names. Going back, or signing in another way, stops the wait.
+
+## Pairing relays
+
+The code tells the signer which relay to answer on. sigport tries the relays in order and shows the code only once one answers, so nobody scans a code no signer can reach:
+
+```ts
+all({ remote: { relays: ['wss://relay.nsec.app', 'wss://relay.damus.io', 'wss://nos.lol'] } });
+```
+
+```html
+<sigport-signin relays="wss://relay.nsec.app,wss://nos.lol" relay-timeout="3000"></sigport-signin>
+```
+
+- A relay that does not answer within `relay-timeout` (4000 ms by default) is skipped.
+- If none answers, no code is shown. The panel says so, with `Try again` and `Change relays`.
+- If the relay drops while the code is shown and stays down for `dropAfterMs` (5000 ms), a new code is made on the next relay. That happens once through the list, never back to a relay that already failed.
+
+Under the code, `via relay.nsec.app · Change` opens the relays screen. There, people reorder relays (with the arrow buttons, or by dragging), remove them, and add their own. A relay is checked before it is added, and `Use these relays` makes a new code. Their list is remembered per adapter at `<namespace>:pairing-relays:v1:<id>`, and `Reset` goes back to yours. With `storage: null`, nothing is remembered.
+
+An adapter of your own gets the same by listing `relays` in its `pairing`. Its `start` is then called with the `relay` that answered, and may return `lost`, a promise that resolves if that relay goes away.
+
+### Relay suggestions (NIP-66)
+
+Relay monitors publish what they find about relays ([NIP-66](https://github.com/nostr-protocol/nips/blob/master/66.md), kind `30166`). Turn suggestions on, and typing a relay lists matching ones:
+
+```html
+<sigport-signin suggest-relays monitor-max-age="12h"></sigport-signin>
+```
+
+```ts
+createSigport({
+  adapters: all(),
+  relaySuggestions: {
+    monitors: ['wss://relaypag.es', 'wss://relay.nostr.watch', 'wss://monitorlizard.nostr1.com'],
+    authors: ['<monitor pubkey hex>'],
+    maxAge: '12h',
+  },
+});
+```
+
+| Option | Attribute | Default |
+|---|---|---|
+| `monitors` | `relay-monitors` (comma separated) | `DEFAULT_RELAY_MONITORS`: relaypag.es, relay.nostr.watch, monitorlizard.nostr1.com |
+| `authors` | `monitor-pubkeys` (comma separated) | any monitor. Set it to trust only some |
+| `maxAge` | `monitor-max-age` | `12h`. Older reports are ignored. Milliseconds or `30m`, `12h`, `2d` |
+| `timeoutMs` | | `5000` |
+
+The monitors are asked once per session, the first time someone types a relay. Only signed, recent reports count. Relays that are not on the clearnet, or that require payment or auth, are left out. Each suggestion shows how many monitors saw the relay, when it was last checked, and its round trip. NIP-66 reports carry no uptime figure, so none is shown. If no monitor answers, or none has recent data, there are simply no suggestions, with no error shown.
 
 
 ---
@@ -598,7 +652,8 @@ sigport-button {
 
 - `bare` drops the card's background, border and radius, so the panel sits inside your modal.
 - `hide-footer` removes "Secured by sigport".
-- `hide-apps`, `apps-limit` and `apps-more` control the extension and signer app lists, and `manual-pairing` waits for a click before showing the QR code. See [Apps and pairing](./apps).
+- `hide-apps`, `apps-limit` and `apps-more` control the extension and signer app lists, and `manual-pairing` waits for a click before showing the QR code. `relay-timeout`, `suggest-relays`, `relay-monitors`, `monitor-pubkeys` and `monitor-max-age` set up the pairing relays. See [Apps and pairing](./apps).
+- `compact` gives a shorter layout for tight spaces: a smaller code, copy beside the relay, and field labels read only by screen readers.
 
 ## Parts
 
@@ -740,11 +795,12 @@ A signer on another device ([NIP-46](https://github.com/nostr-protocol/nips/blob
 
 ```ts
 import { remote, DEFAULT_PAIRING_RELAYS } from '@sigport/core/adapters/remote';
-remote({ relays?, pool?, apps?, appsLimit?, appsMore?, autoPairing?, scheme?, label?, note? });
+remote({ relays?, dropAfterMs?, pool?, apps?, appsLimit?, appsMore?, autoPairing?, scheme?, label?, note? });
 ```
 
 - **Signing in:** show a `nostrconnect://` QR code and wait for the signer to accept, or paste the `bunker://` code the signer gives.
-- **`relays`:** where the pairing code asks the signer to answer. Defaults to `DEFAULT_PAIRING_RELAYS`.
+- **`relays`:** where the pairing code asks the signer to answer, tried in order. sigport checks each before showing a code and uses the first that answers. Defaults to `DEFAULT_PAIRING_RELAYS`. The person can change them; see [Pairing relays](../guide/apps#pairing-relays).
+- **`dropAfterMs`:** if the relay stays disconnected this long while the code is shown, a new code is made on the next relay. 5000 by default.
 - **`pool`:** an applesauce `RelayPool` to share. A new one is made otherwise.
 - **Catalog:** shown under the form. It includes Amber, Primal, Aegis, Clave, Nsec.app and Keycast.
 
@@ -1014,6 +1070,9 @@ const sigport = createSigport(options);
 | `plan` | `(detected) => Plan` | `planSignIn` |
 | `scope` | `PageScope` | `globalThis` |
 | `waitMs` | `number` | `300`: how long wallets get to announce themselves |
+| `relayTimeoutMs` | `number` | `4000`: how long each pairing relay gets to answer before the next is tried |
+| `relaySuggestions` | `boolean \| RelaySuggestionOptions` | off. Suggest relays from relay monitors (NIP-66) where a relay is typed. See [Pairing relays](../guide/apps#pairing-relays) |
+| `probeRelay` | `(url, timeoutMs, signal) => Promise<ms>` | opens a WebSocket. Replace it in tests |
 | `onSignIn` | `(account) => void` | |
 | `onSignOut` | `() => void` | |
 
@@ -1029,9 +1088,15 @@ Nothing touches the page until `detect()` runs, so a session is safe to create d
 | `recheck()` | Reads the page again |
 | `choose(id)` | What a row does: one-click sign-in, or open the view or catalog |
 | `openCatalog(id)` | Opens an adapter's list of apps |
-| `back()` | Back to the list; stops pairing |
+| `back()` | Back to the list, stopping pairing. From the relays screen, back to its view, still pairing |
 | `run(actionId, values)` | Runs an action of the open view |
-| `startPairing()` | Shows the open view's pairing code and waits for the signer. Opening a view starts it unless its `pairing.auto` is `false` |
+| `startPairing()` | Checks the pairing relays in order, shows a code for the first that answers, and waits for the signer. Opening a view starts it unless its `pairing.auto` is `false` |
+| `pairingRelays(id?)` | The relays the pairing uses: the person's own choice, else the adapter's |
+| `pairingRelaysChanged(id?)` | Whether the person changed them |
+| `openRelays()` | Opens the relays screen of the open view |
+| `setPairingRelays(urls \| null)` | Uses and remembers these relays (at `<namespace>:pairing-relays:v1:<id>`), then makes a new code. `null` goes back to the adapter's |
+| `checkRelay(url)` | `{ ok, ms? }`: whether a relay answers, and how fast |
+| `suggestsRelays`, `suggestRelays(query, limit?)` | Whether suggestions are on; relays matching what was typed, from relay monitors. `[]` when off or unavailable |
 | `signInWith(account)` | Signs in with an account made elsewhere |
 | `resume(account)` | Signs in with a remembered account, unlocking it if needed |
 | `signOut()` | Signs out; the account stays remembered |
@@ -1049,8 +1114,8 @@ Nothing touches the page until `detect()` runs, so a session is safe to create d
 | `plan` | `{ shown: PlannedOption[], others: PlannedOption[] } \| null` |
 | `availability` | `Record<id, 'ready' \| 'missing' \| 'outdated' \| 'unsupported'>` |
 | `installed` | `Record<id, string[]>`: catalog apps found in the page |
-| `screen` | `{ name: 'list' } \| { name: 'view', adapter } \| { name: 'catalog', adapter } \| { name: 'unlock', adapter, account }` |
-| `pairing` | `{ uri: string \| null } \| null`: `uri` is `null` while the code is being made |
+| `screen` | `{ name: 'list' } \| { name: 'view', adapter } \| { name: 'catalog', adapter } \| { name: 'relays', adapter } \| { name: 'unlock', adapter, account }` |
+| `pairing` | `{ uri: string \| null, relay?, checks? } \| null`: `uri` is `null` while relays are checked and the code is made. `relay` is the relay the code names; `checks` is `{ url, status: 'waiting' \| 'checking' \| 'ok' \| 'failed', ms? }[]` |
 | `busy` | `boolean` |
 | `error` | `string \| null`, in plain words |
 | `accounts` | remembered `IAccount[]`, throwaways excluded |
@@ -1087,6 +1152,16 @@ The ranking, as a pure function.
 | `describeAccount(account)` | `{ name, via }` |
 | `describeError(reason, messages?)` | A sentence |
 
+## Relays
+
+| Export | Does |
+|---|---|
+| `relayAddress(text)` | `wss://host` from what was typed, or `null`. Only `wss://` (or `ws://` on localhost) |
+| `shortRelay(url)` | The address without `wss://`, for display |
+| `discoverRelays(options?, signal?)` | Relays from relay monitors (NIP-66). Never throws: `[]` when none answer |
+| `matchRelays(list, query, limit?)` | The suggestions matching what was typed |
+| `DEFAULT_RELAY_MONITORS` | `wss://relaypag.es`, `wss://relay.nostr.watch`, `wss://monitorlizard.nostr1.com` |
+
 ## Accounts
 
 | Export | |
@@ -1108,7 +1183,7 @@ The ranking, as a pure function.
 
 `@sigport/elements/define` registers `<sigport-signin>` and `<sigport-button>` with every built-in adapter.
 
-Attributes: `app-name`, `include`, `exclude`, `snap-id`, `relays`, `namespace`, `theme`, `bare`, `hide-footer`, `hide-apps`, `apps-limit`, `apps-more`, `manual-pairing`. Properties: `sigport`, `strings`. Events: `sigport-signin` (`detail.account`), `sigport-signout`.
+Attributes: `app-name`, `include`, `exclude`, `snap-id`, `relays`, `namespace`, `theme`, `bare`, `hide-footer`, `hide-apps`, `apps-limit` (a number, `auto` or `none`), `apps-more`, `manual-pairing`, `compact`, `relay-timeout`, `suggest-relays`, `relay-monitors`, `monitor-pubkeys`, `monitor-max-age`. Properties: `sigport`, `strings`. Events: `sigport-signin` (`detail.account`), `sigport-signout`.
 
 
 ---

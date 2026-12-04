@@ -52,12 +52,19 @@ const props = {
   appName: String,
   snapId: String,
   hideApps: Boolean,
-  appsLimit: Number,
+  appsLimit: [Number, String] as PropType<number | 'auto' | 'none'>,
   appsMore: String,
   manualPairing: Boolean,
+  relayTimeout: Number,
+  suggestRelays: Boolean,
+  relayMonitors: [String, Array] as PropType<string | readonly string[]>,
+  monitorPubkeys: [String, Array] as PropType<string | readonly string[]>,
+  monitorMaxAge: String,
   strings: Object as PropType<Partial<Strings>>,
   bare: Boolean,
 };
+
+const joined = (value: string | readonly string[] | undefined): string | undefined => (value === undefined || typeof value === 'string' ? value : value.join(','));
 
 function wrapper(tag: 'sigport-signin' | 'sigport-button', name: string) {
   return defineComponent({
@@ -87,6 +94,11 @@ function wrapper(tag: 'sigport-signin' | 'sigport-button', name: string) {
           'apps-limit': p.appsLimit,
           'apps-more': p.appsMore,
           'manual-pairing': p.manualPairing ? '' : undefined,
+          'relay-timeout': p.relayTimeout,
+          'suggest-relays': p.suggestRelays ? '' : undefined,
+          'relay-monitors': joined(p.relayMonitors),
+          'monitor-pubkeys': joined(p.monitorPubkeys),
+          'monitor-max-age': p.monitorMaxAge,
           bare: p.bare ? '' : undefined,
           onSigportSignin: (event: CustomEvent<SignInDetail>) => emit('signin', event.detail.account),
           onSigportSignout: () => emit('signout'),

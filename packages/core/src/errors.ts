@@ -13,6 +13,7 @@ export const DEFAULT_MESSAGES: Readonly<Record<string, string>> = {
   'denied:passkey-cancelled': 'The passkey was not used.',
   'denied:passkey-mismatch': 'That passkey belongs to a different identity.',
   'denied:passkey-locked': 'Use the passkey again to unlock this identity.',
+  'unavailable:relays': 'None of the pairing relays answered. Try again, or change the relays.',
   'unavailable:passkey-secret': 'This passkey cannot sign here. Try another one, or another way to sign in.',
   'unavailable:wallet-missing': 'The wallet is not in this browser any more.',
   'unavailable:wallet-cannot-encrypt': 'The wallet cannot encrypt messages.',

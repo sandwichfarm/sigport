@@ -13,8 +13,8 @@ export type AppsOption = readonly App[] | false | ((defaults: readonly App[]) =>
 export interface AppsOptions {
   /** Which apps to list. The defaults from `@sigport/apps` when omitted. */
   readonly apps?: AppsOption;
-  /** How many to list before a `Show more` button. All of them by default. */
-  readonly appsLimit?: number;
+  /** How many to list before a `Show more` button: a number, `'auto'` (as many as fit the window; the default in the panel) or `'none'`. */
+  readonly appsLimit?: number | 'auto' | 'none';
   /** The words on that button. `{count}` is the number hidden. */
   readonly appsMore?: string;
 }

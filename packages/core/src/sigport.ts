@@ -2,13 +2,15 @@ import type { AccountManager, IAccount } from 'applesauce-accounts';
 import { createAccounts, type StorageLike } from './accounts.js';
 import { describeError } from './errors.js';
 import { planSignIn } from './plan.js';
-import type { ActionContext, Adapter, AppInfo, Availability, Detected, PageScope, Plan, View } from './types.js';
+import { discoverRelays, matchRelays, probeRelay, relayAddress, type RelayProbe, type RelaySuggestion, type RelaySuggestionOptions } from './relays/index.js';
+import type { ActionContext, Adapter, AppInfo, Availability, Detected, PageScope, Plan, RelayCheck, View } from './types.js';
 
 /** Which screen the sign-in UI shows. */
 export type Screen =
   | { readonly name: 'list' }
   | { readonly name: 'view'; readonly adapter: string }
   | { readonly name: 'catalog'; readonly adapter: string }
+  | { readonly name: 'relays'; readonly adapter: string }
   | { readonly name: 'unlock'; readonly adapter: string; readonly account: string };
 
 /** Everything a sign-in UI draws. Replaced, never mutated, on every change. */
@@ -22,8 +24,12 @@ export interface SigportState {
   /** Catalog app ids found in the page, per adapter id. */
   readonly installed: Readonly<Record<string, readonly string[]>>;
   readonly screen: Screen;
-  /** Pairing in progress: `uri` is `null` while the code is being made, then the code to show. */
-  readonly pairing: { readonly uri: string | null } | null;
+  /**
+   * Pairing in progress. `uri` is `null` while relays are checked and the code
+   * is made, then the code to show; `relay` is the relay it names, and
+   * `checks` how each relay did.
+   */
+  readonly pairing: { readonly uri: string | null; readonly relay?: string; readonly checks?: readonly RelayCheck[] } | null;
   /** True while an adapter is working. */
   readonly busy: boolean;
   /** A sentence to show, after something failed. */
@@ -56,6 +62,12 @@ export interface SigportOptions {
   readonly scope?: PageScope;
   /** How long wallets get to announce themselves, in ms. 300 by default. */
   readonly waitMs?: number;
+  /** How long a relay gets to answer before the next one is tried, in ms. 4000 by default. */
+  readonly relayTimeoutMs?: number;
+  /** Suggest relays from relay monitors (NIP-66) wherever a relay is typed. Off by default. */
+  readonly relaySuggestions?: boolean | RelaySuggestionOptions;
+  /** Replace how a relay is checked. Tests pass a fake. */
+  readonly probeRelay?: RelayProbe;
   /** Called after a sign-in. */
   readonly onSignIn?: (account: IAccount) => void;
   /** Called after a sign-out. */
@@ -85,8 +97,22 @@ export interface Sigport {
   choose(id: string): Promise<void>;
   /** Open an adapter's list of apps. */
   openCatalog(id: string): void;
-  /** Back to the list, stopping any pairing. */
+  /** Back: to the view from its relays, else to the list, stopping any pairing. */
   back(): void;
+  /** The relays the open view's pairing uses: the person's own choice, or the adapter's. */
+  pairingRelays(id?: string): readonly string[];
+  /** Whether the person changed them. */
+  pairingRelaysChanged(id?: string): boolean;
+  /** Open the relays screen of the open view. */
+  openRelays(): void;
+  /** Use these relays for pairing, remember them, and make a new code. `null` goes back to the adapter's. */
+  setPairingRelays(urls: readonly string[] | null): Promise<void>;
+  /** Check one relay: whether it answers, and how fast. */
+  checkRelay(url: string): Promise<{ readonly ok: boolean; readonly ms?: number }>;
+  /** Whether `suggestRelays` can give anything: suggestions are turned on. */
+  readonly suggestsRelays: boolean;
+  /** Relays matching what was typed, from relay monitors (NIP-66). Empty when off or unavailable. */
+  suggestRelays(query: string, limit?: number): Promise<readonly RelaySuggestion[]>;
   /** Run an action of the open view with the field values. */
   run(actionId: string, values?: Readonly<Record<string, string>>): Promise<void>;
   /** Show the open view's pairing code and wait for the signer. Opening a view starts it, unless its pairing sets `auto: false`. */
@@ -154,9 +180,11 @@ export function createSigport(options: SigportOptions): Sigport {
   };
   for (const adapter of adapters) adapter.setup?.({ app });
 
+  const storage = options.storage === undefined ? defaultStorage() : options.storage;
+  const namespace = options.namespace ?? 'sigport';
   const manager = createAccounts({
-    storage: options.storage === undefined ? defaultStorage() : options.storage,
-    namespace: options.namespace ?? 'sigport',
+    storage,
+    namespace,
     types: adapters.flatMap((adapter) => adapter.accounts ?? []),
   });
 
@@ -249,6 +277,35 @@ export function createSigport(options: SigportOptions): Sigport {
     controller = new AbortController();
   };
 
+  const relayTimeoutMs = options.relayTimeoutMs ?? 4000;
+  const probe: RelayProbe = options.probeRelay ?? probeRelay;
+  let suggestions: Promise<RelaySuggestion[]> | undefined;
+  const suggestionsController = new AbortController();
+  const relaysKey = (id: string): string => `${namespace}:pairing-relays:v1:${id}`;
+  // The person's own relays, per adapter: `null` means the adapter's.
+  const chosenRelays = new Map<string, readonly string[] | null>();
+  const storedRelays = (id: string): readonly string[] | null => {
+    if (!chosenRelays.has(id)) {
+      let found: readonly string[] | null = null;
+      try {
+        const parsed: unknown = JSON.parse(storage?.getItem(relaysKey(id)) ?? 'null');
+        if (Array.isArray(parsed)) {
+          const clean = parsed.map((url) => (typeof url === 'string' ? relayAddress(url) : null)).filter((url): url is string => Boolean(url));
+          if (clean.length) found = clean;
+        }
+      } catch {
+        // Unreadable: use the adapter's relays.
+      }
+      chosenRelays.set(id, found);
+    }
+    return chosenRelays.get(id) ?? null;
+  };
+  const relaysFor = (id: string): readonly string[] => storedRelays(id) ?? viewOf(id)?.pairing?.relays ?? [];
+  const currentAdapter = (): string | undefined => {
+    const screen = state.screen;
+    return screen.name === 'view' || screen.name === 'relays' ? screen.adapter : undefined;
+  };
+
   // Pairing waits on its own signal, so a pasted code or a form can run while the code is still shown.
   let pairingController: AbortController | null = null;
   const stopPairing = (): void => {
@@ -299,6 +356,11 @@ export function createSigport(options: SigportOptions): Sigport {
       set({ screen: { name: 'catalog', adapter: id }, error: null });
     },
     back() {
+      if (state.screen.name === 'relays') {
+        // From the relays screen back to its view; the pairing there keeps waiting.
+        set({ screen: { name: 'view', adapter: state.screen.adapter }, error: null });
+        return;
+      }
       resetController();
       stopPairing();
       set({ screen: { name: 'list' }, pairing: null, error: null, busy: false });
@@ -326,23 +388,98 @@ export function createSigport(options: SigportOptions): Sigport {
     },
     async startPairing() {
       const screen = state.screen;
-      const pairing = screen.name === 'view' ? viewOf(screen.adapter)?.pairing : undefined;
+      if (screen.name !== 'view' && screen.name !== 'relays') return;
+      const pairing = viewOf(screen.adapter)?.pairing;
       if (!pairing) return;
       stopPairing();
       const own = new AbortController();
       pairingController = own;
       const signal = own.signal;
-      set({ pairing: { uri: null }, error: null });
+      const relays = pairing.relays ? relaysFor(screen.adapter) : [];
+      // With relays, each is checked in order; the code names the first that answers.
+      let checks: RelayCheck[] = relays.map((url) => ({ url, status: 'waiting' }));
+      set({ pairing: { uri: null, ...(relays.length ? { checks } : {}) }, error: null });
+      const mark = (url: string, patch: Partial<RelayCheck>): void => {
+        checks = checks.map((entry) => (entry.url === url ? { ...entry, ...patch } : entry));
+        if (!signal.aborted) set({ pairing: { ...state.pairing, uri: state.pairing?.uri ?? null, checks } });
+      };
+      let next = 0;
+      const reachable = async (): Promise<string | undefined> => {
+        for (; next < relays.length; next++) {
+          const url = relays[next]!;
+          mark(url, { status: 'checking' });
+          try {
+            const ms = await probe(url, relayTimeoutMs, signal);
+            mark(url, { status: 'ok', ms });
+            next += 1;
+            return url;
+          } catch {
+            if (signal.aborted) return undefined;
+            mark(url, { status: 'failed' });
+          }
+        }
+        return undefined;
+      };
       try {
-        const started = await pairing.start({ ...context(), signal });
-        if (signal.aborted) return;
-        set({ pairing: { uri: started.uri } });
-        const account = await started.account;
-        if (!signal.aborted) await adopt(account);
+        // One pass through the list: a relay that drops moves the pairing to the next one, never back.
+        for (;;) {
+          const relay = relays.length ? await reachable() : undefined;
+          if (signal.aborted) return;
+          if (relays.length && !relay) throw new Error('unavailable:relays');
+          const started = await pairing.start({ ...context(), signal, ...(relay ? { relay } : {}) });
+          if (signal.aborted) return;
+          set({ pairing: { uri: started.uri, ...(relay ? { relay } : {}), ...(relays.length ? { checks } : {}) } });
+          const outcome = await Promise.race([started.account.then((account) => ({ account })), (started.lost ?? new Promise<never>(() => undefined)).then(() => ({ lost: true as const }))]);
+          if (signal.aborted) return;
+          if ('account' in outcome) {
+            await adopt(outcome.account);
+            return;
+          }
+          if (relay) mark(relay, { status: 'failed' });
+          set({ pairing: { uri: null, checks } });
+        }
       } catch (reason) {
         // Stopped on purpose (going back, or signing in another way) is not an error.
         if (!signal.aborted) set({ pairing: null, error: describeError(reason, options.messages) });
       }
+    },
+    pairingRelays: (id) => relaysFor(id ?? currentAdapter() ?? ''),
+    pairingRelaysChanged: (id) => storedRelays(id ?? currentAdapter() ?? '') !== null,
+    openRelays() {
+      const screen = state.screen;
+      if (screen.name === 'view' && viewOf(screen.adapter)?.pairing?.relays) set({ screen: { name: 'relays', adapter: screen.adapter }, error: null });
+    },
+    async setPairingRelays(urls) {
+      const id = currentAdapter();
+      if (!id) return;
+      const key = relaysKey(id);
+      const clean = urls ? [...new Set(urls.map((url) => relayAddress(url)).filter((url): url is string => Boolean(url)))] : null;
+      try {
+        if (clean?.length) storage?.setItem(key, JSON.stringify(clean));
+        else storage?.removeItem(key);
+      } catch {
+        // Storage can be full or blocked; the choice then lasts this session only.
+      }
+      chosenRelays.set(id, clean?.length ? clean : null);
+      set({ screen: { name: 'view', adapter: id }, error: null });
+      // Not awaited, like opening a view: pairing lasts until a signer answers.
+      void sigport.startPairing();
+    },
+    async checkRelay(url) {
+      const address = relayAddress(url);
+      if (!address) return { ok: false };
+      try {
+        return { ok: true, ms: await probe(address, relayTimeoutMs, new AbortController().signal) };
+      } catch {
+        return { ok: false };
+      }
+    },
+    suggestsRelays: Boolean(options.relaySuggestions),
+    async suggestRelays(query, limit = 5) {
+      if (!options.relaySuggestions) return [];
+      // Asked once per session, the first time someone types a relay.
+      suggestions ??= discoverRelays(options.relaySuggestions === true ? {} : options.relaySuggestions, suggestionsController.signal);
+      return matchRelays(await suggestions, query, limit);
     },
     signInWith: (account) => attempt(() => adopt(account)),
     async resume(account) {
@@ -367,6 +504,7 @@ export function createSigport(options: SigportOptions): Sigport {
     dismissError: () => set({ error: null }),
     destroy() {
       stopPairing();
+      suggestionsController.abort();
       resetController();
       for (const subscription of subscriptions) subscription.unsubscribe();
       listeners.clear();

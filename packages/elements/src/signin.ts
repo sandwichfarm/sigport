@@ -8,13 +8,31 @@ import {
   type Sigport,
   type SigportState,
   type View,
+  shortRelay,
 } from '@sigport/core';
 import type { IAccount } from 'applesauce-accounts';
 import { LitElement, html, nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
 import { encode } from 'uqr';
 import { icon, PATHS } from './icons.js';
+import { SigportRelays } from './relays.js';
 import { DEFAULT_STRINGS, type Strings } from './strings.js';
 import { styles } from './styles.js';
+
+// The relays editor is part of the panel; register it with it.
+if (typeof customElements !== 'undefined' && !customElements.get('sigport-relays')) customElements.define('sigport-relays', SigportRelays);
+
+/** `apps-limit`: a number, `auto` (fit the window) or `none`. */
+export type AppsLimit = number | 'auto' | 'none';
+export const appsLimitConverter = {
+  fromAttribute: (value: string | null): AppsLimit | undefined => {
+    if (value === null) return undefined;
+    const text = value.trim().toLowerCase();
+    if (text === 'auto' || text === 'none') return text;
+    const number = Number(text);
+    return Number.isFinite(number) && number >= 0 ? Math.floor(number) : undefined;
+  },
+  toAttribute: (value: AppsLimit | undefined) => (value === undefined ? null : String(value)),
+};
 
 /** Detail of the `sigport-signin` event. */
 export interface SignInDetail {
@@ -52,16 +70,24 @@ export class SigportSignIn extends LitElement {
     namespace: {},
     bare: { type: Boolean, reflect: true },
     hideFooter: { type: Boolean, attribute: 'hide-footer' },
+    compact: { type: Boolean, reflect: true },
     hideApps: { type: Boolean, attribute: 'hide-apps' },
-    appsLimit: { type: Number, attribute: 'apps-limit' },
+    appsLimit: { attribute: 'apps-limit', converter: appsLimitConverter },
     appsMore: { attribute: 'apps-more' },
     manualPairing: { type: Boolean, attribute: 'manual-pairing' },
+    relayTimeout: { type: Number, attribute: 'relay-timeout' },
+    suggestRelays: { type: Boolean, attribute: 'suggest-relays' },
+    relayMonitors: { attribute: 'relay-monitors' },
+    monitorPubkeys: { attribute: 'monitor-pubkeys' },
+    monitorMaxAge: { attribute: 'monitor-max-age' },
     expanded: { state: true },
     state: { state: true },
     showOthers: { state: true },
     deep: { state: true },
     settled: { state: true },
     copied: { state: true },
+    opening: { state: true },
+    fitted: { state: true },
     switching: { state: true },
   };
 
@@ -92,15 +118,31 @@ export class SigportSignIn extends LitElement {
   /** Drop the card chrome, to sit inside your own. */
   declare bare: boolean;
   declare hideFooter: boolean;
+  /** A shorter layout for tight spaces: a smaller code, copy beside the relay, field labels read only by screen readers. */
+  declare compact: boolean;
   /** Hide the lists of extensions and signer apps. */
   declare hideApps: boolean;
-  /** How many apps to list before `Show more`. All by default. */
-  declare appsLimit: number | undefined;
+  /** How many apps to list before `Show more`: a number, `auto` (as many as fit in the window, the default) or `none`. */
+  declare appsLimit: AppsLimit | undefined;
   /** The words on the `Show more` button. `{count}` is the number hidden. */
   declare appsMore: string | undefined;
   /** Wait for a click before showing the remote signer's pairing code. */
   declare manualPairing: boolean;
+  /** How long each pairing relay gets to answer, in ms. */
+  declare relayTimeout: number | undefined;
+  /** Suggest relays from relay monitors (NIP-66) when a relay is typed. */
+  declare suggestRelays: boolean;
+  /** Relays that carry monitor reports, comma separated. */
+  declare relayMonitors: string | undefined;
+  /** Only trust these monitor pubkeys (hex), comma separated. */
+  declare monitorPubkeys: string | undefined;
+  /** Ignore monitor reports older than this, such as `12h`. */
+  declare monitorMaxAge: string | undefined;
   declare protected expanded: ReadonlySet<string>;
+  /** After a tap on the code: `trying` while the signer app should open, `missed` if the page is still in front. */
+  declare protected opening: 'idle' | 'trying' | 'missed';
+  /** How many apps fit, per adapter, under the `auto` limit. */
+  declare protected fitted: ReadonlyMap<string, number>;
   declare protected state: SigportState | undefined;
   declare protected showOthers: boolean;
   declare protected deep: boolean;
@@ -113,17 +155,22 @@ export class SigportSignIn extends LitElement {
   private attached: Sigport | undefined;
   private lastActive: string | null | undefined;
   private settleTimer: ReturnType<typeof setTimeout> | undefined;
+  private openTimer: ReturnType<typeof setTimeout> | undefined;
   private lastScreen: SigportState['screen'] | undefined;
 
   constructor() {
     super();
     this.expanded = new Set();
+    this.opening = 'idle';
+    this.fitted = new Map();
     this.hideApps = false;
+    this.suggestRelays = false;
     this.manualPairing = false;
     this.strings = {};
     this.theme = 'auto';
     this.bare = false;
     this.hideFooter = false;
+    this.compact = false;
     this.showOthers = false;
     this.deep = false;
     this.settled = true;
@@ -135,14 +182,21 @@ export class SigportSignIn extends LitElement {
     return { ...DEFAULT_STRINGS, ...this.strings };
   }
 
+  private readonly refit = (): void => {
+    this.fitted = new Map();
+  };
+
   override connectedCallback(): void {
     super.connectedCallback();
+    globalThis.addEventListener?.('resize', this.refit);
     // A session assigned right after the element is added wins over the default one: see willUpdate.
     this.requestUpdate();
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    globalThis.removeEventListener?.('resize', this.refit);
+    clearTimeout(this.openTimer);
     this.unsubscribe?.();
     this.unsubscribe = undefined;
     this.attached = undefined;
@@ -191,12 +245,50 @@ export class SigportSignIn extends LitElement {
       else this.dispatchEvent(new CustomEvent('sigport-signout', { bubbles: true, composed: true }));
     }
     if (state.screen !== this.lastScreen) {
+      // A new screen fits its apps afresh.
+      this.fitted = new Map();
+      this.opening = 'idle';
       const deep = state.screen.name !== 'list';
       if (deep !== this.deep) this.slide(deep);
       if (deep) this.lastScreen = state.screen;
       this.copied = 'idle';
     }
     this.state = state;
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    super.updated(changed);
+    this.fit();
+  }
+
+  /**
+   * The `auto` app limit: when the card runs past the bottom of the window,
+   * list fewer apps (never under two) behind `Show more`. It only shrinks, and
+   * starts again on a new screen or a resize.
+   */
+  private fit(): void {
+    if (!this.settled || !this.deep || typeof innerHeight === 'undefined') return;
+    const list = this.renderRoot.querySelector<HTMLElement>('.pane.detail ul.apps');
+    const card = this.renderRoot.querySelector<HTMLElement>('.card');
+    const adapterId = list?.dataset.adapter;
+    if (!list || !card || !adapterId || this.expanded.has(adapterId)) return;
+    const setting = this.appsLimit ?? this.sigport?.adapter(adapterId)?.catalogLimit ?? 'auto';
+    if (setting !== 'auto') return;
+    const box = card.getBoundingClientRect();
+    if (!box.height) return;
+    // Room from the card's top to the bottom of the window. A card that starts low on the page
+    // (below the fold, or under other content) is measured as if scrolled near the top.
+    const top = box.top >= 0 && box.top < innerHeight / 2 ? box.top : 16;
+    const overflow = box.height - (innerHeight - top - 16);
+    if (overflow <= 0) return;
+    const rows = [...list.querySelectorAll<HTMLElement>(':scope > li:not(.toggle)')];
+    const row = rows[0]?.getBoundingClientRect().height ?? 0;
+    if (!row) return;
+    const toggle = list.querySelector(':scope > li.toggle') ? 0 : 44;
+    let keep = Math.max(2, rows.length - Math.ceil((overflow + toggle) / (row + 8)));
+    // A list never hides a single app (the button would take its place), so hide two.
+    if (rows.length - keep === 1) keep = Math.max(2, keep - 1);
+    if (keep < rows.length && keep !== this.fitted.get(adapterId)) this.fitted = new Map([...this.fitted, [adapterId, keep]]);
   }
 
   /** Slide, then hide the pane that left, so the card takes the height of the one that stayed. */
@@ -329,6 +421,13 @@ export class SigportSignIn extends LitElement {
     const back = html`<button type="button" class="back" @click=${() => sigport.back()}>${icon(PATHS.back)} ${t.back}</button>`;
     const error = this.deep && state.error ? html`<p class="error" part="error" role="alert">${state.error}</p>` : nothing;
 
+    if (screen.name === 'relays') {
+      const title = sigport.viewOf(screen.adapter)?.title ?? t.back;
+      return html`<button type="button" class="back" @click=${() => sigport.back()}>${icon(PATHS.back)} ${title}</button>
+        <header part="header"><h2 part="title">${t.relaysTitle}</h2><p class="lede" part="lede">${t.relaysLede}</p></header>
+        <sigport-relays .sigport=${sigport} .strings=${this.strings}></sigport-relays>`;
+    }
+
     if (screen.name === 'catalog') {
       const adapter = sigport.adapter(screen.adapter);
       const isExtension = adapter?.kind === 'extension';
@@ -354,30 +453,43 @@ export class SigportSignIn extends LitElement {
       ${view.fields?.length || view.actions?.length ? this.renderForm(view, state) : nothing}
       ${view.note ? html`<p class="note">${view.note}</p>` : nothing}
       ${error}
-      ${catalog ? html`<p class="label" style="margin-top:4px">${t.appsTitle}</p>${this.renderCatalog(screen.adapter, state)}` : nothing}`;
+      ${catalog ? html`<p class="label" id="signer-apps" style="margin-top:4px">${t.appsTitle}</p>${this.renderCatalog(screen.adapter, state)}` : nothing}`;
   }
 
   private renderPairing(view: View, state: SigportState): TemplateResult {
     const t = this.t;
     const sigport = this.sigport!;
-    if (state.pairing && !state.pairing.uri) {
-      // Making the code: hold its place so nothing jumps when it arrives.
+    const pairing = state.pairing;
+    const changeRelays = view.pairing!.relays
+      ? html`<button type="button" class="btn quiet small" part="button" @click=${() => sigport.openRelays()}>${t.changeRelays}</button>`
+      : nothing;
+    if (pairing && !pairing.uri) {
+      // Checking relays, then making the code: hold its place so nothing jumps when it arrives.
       return html`<figure class="qr" part="qr">
-        <div class="qr-slot" aria-hidden="true"></div>
-        <p class="status" role="status"><span class="dot" aria-hidden="true"></span>${t.making}</p>
+        <div class="qr-slot" aria-hidden=${pairing.checks?.length ? 'false' : 'true'}>
+          ${pairing.checks?.length
+            ? html`<ul class="checks">
+                ${pairing.checks.map(
+                  (check) => html`<li><span class="dot ${check.status}" aria-hidden="true"></span><code>${shortRelay(check.url)}</code><span class="ms">${check.status === 'ok' ? `${check.ms ?? ''} ms` : check.status === 'failed' ? t.noAnswer : check.status === 'checking' ? '…' : ''}</span></li>`,
+                )}
+              </ul>`
+            : nothing}
+        </div>
+        <p class="status" role="status"><span class="dot" aria-hidden="true"></span>${pairing.checks?.length ? t.finding : t.making}</p>
       </figure>`;
     }
-    if (!state.pairing?.uri) {
+    if (!pairing?.uri) {
       // Shown when pairing does not start by itself, or to try again after it failed.
       return html`<ul><li>
-        <button type="button" part="row" class="row top" ?disabled=${state.busy} @click=${() => sigport.startPairing()}>
-          <span class="tile" part="tile" aria-hidden="true">${icon(PATHS.qr)}</span>
-          <span class="words"><span class="name">${view.pairing!.label}</span><span class="hint">${t.pairingNote}</span></span>
-          <span class="chev" aria-hidden="true">${icon(PATHS.chevronRight, 16)}</span>
-        </button>
-      </li></ul>`;
+          <button type="button" part="row" class="row top" ?disabled=${state.busy} @click=${() => sigport.startPairing()}>
+            <span class="tile" part="tile" aria-hidden="true">${icon(PATHS.qr)}</span>
+            <span class="words"><span class="name">${state.error ? t.tryAgain : view.pairing!.label}</span><span class="hint">${state.error ? t.tryAgainNote : t.pairingNote}</span></span>
+            <span class="chev" aria-hidden="true">${icon(PATHS.chevronRight, 16)}</span>
+          </button>
+        </li></ul>
+        ${state.error ? html`<div class="actions center">${changeRelays}</div>` : nothing}`;
     }
-    const uri = state.pairing.uri;
+    const uri = pairing.uri;
     const qr = encode(uri, { ecc: 'M', border: 0 });
     const d = qr.data.flatMap((row, y) => row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : ''))).join('');
     const copy = async (): Promise<void> => {
@@ -388,11 +500,36 @@ export class SigportSignIn extends LitElement {
         this.copied = 'failed';
       }
     };
+    // The code is a link too: on a phone, tapping it hands the code to the signer app.
+    const tapped = (): void => {
+      this.opening = 'trying';
+      clearTimeout(this.openTimer);
+      this.openTimer = setTimeout(() => {
+        if (this.opening === 'trying' && document.visibilityState === 'visible') this.opening = 'missed';
+      }, 1500);
+    };
+    const signerApps = sigport.adapter(state.screen.name === 'view' ? state.screen.adapter : '')?.catalog?.length && !this.hideApps;
     return html`<figure class="qr" part="qr">
-      ${svg`<svg viewBox="0 0 ${qr.size} ${qr.size}" role="img" aria-label="Pairing code as a QR code" shape-rendering="crispEdges"><path d=${d} fill="#000"></path></svg>`}
-      <div class="actions"><button type="button" class="btn" part="button" @click=${copy}>${icon(PATHS.copy, 16)} ${this.copied === 'done' ? t.copied : t.copy}</button></div>
+      <a class="qr-code" part="qr-code" href=${uri} aria-label=${t.openInSigner} title=${t.openInSigner} @click=${tapped}>
+        ${svg`<svg viewBox="0 0 ${qr.size} ${qr.size}" role="img" aria-label="Pairing code as a QR code" shape-rendering="crispEdges"><path d=${d} fill="#000"></path></svg>`}
+        <span class="tap-mark" aria-hidden="true">${icon(PATHS.tap, 16)}</span>
+      </a>
+      <p class="tap-hint">${t.tapToOpen}</p>
+      ${pairing.relay
+        ? html`<p class="relay-line" part="relay"><span class="dot ok" aria-hidden="true"></span>${t.via} <code>${shortRelay(pairing.relay)}</code><button type="button" class="chip" @click=${() => sigport.openRelays()}>${t.change}</button>${this.compact
+              ? html`<button type="button" class="chip copy" aria-label=${t.copy} title=${this.copied === 'done' ? t.copied : t.copy} @click=${copy}>${icon(PATHS.copy, 14)}</button>`
+              : nothing}</p>`
+        : nothing}
+      ${this.opening === 'trying'
+        ? html`<p class="status" role="status"><span class="dot" aria-hidden="true"></span>${t.opening}</p>`
+        : this.opening === 'missed'
+          ? html`<p class="note opened" role="status">${t.nothingOpened} ${signerApps ? html`<a href="#signer-apps" @click=${(event: Event) => (event.preventDefault(), this.renderRoot.querySelector('#signer-apps')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))}>${t.getSigner}</a>` : nothing} ${t.orCopy}</p>`
+          : nothing}
+      ${this.compact && pairing.relay
+        ? nothing
+        : html`<div class="actions"><button type="button" class="btn" part="button" @click=${copy}>${icon(PATHS.copy, 16)} ${this.copied === 'done' ? t.copied : t.copy}</button></div>`}
       ${this.copied === 'failed' ? html`<p class="note">${t.copyFailed}</p>` : nothing}
-      <p class="status" role="status"><span class="dot" aria-hidden="true"></span>${t.waiting}</p>
+      <p class="status ${this.compact ? 'quiet' : ''}" role="status"><span class="dot" aria-hidden="true"></span>${t.waiting}</p>
     </figure>`;
   }
 
@@ -431,10 +568,10 @@ export class SigportSignIn extends LitElement {
       @input=${() => this.requestUpdate()}
     >
       ${groups.map(
-        (group) => html`
+        (group) => html`<div class="group ${group.fields.length === 1 && group.actions.length === 1 ? 'single' : ''}">
           ${group.fields.map(
             (field) => html`<label class="field" part="field"
-              >${field.label}<input
+              ><span class="field-label">${field.label}</span><input
                 part="input"
                 class=${field.mono ? 'mono' : ''}
                 name=${field.name}
@@ -463,7 +600,7 @@ export class SigportSignIn extends LitElement {
                 )}
               </div>`
             : nothing}
-        `,
+        </div>`,
       )}
     </form>`;
   }
@@ -478,13 +615,15 @@ export class SigportSignIn extends LitElement {
 
   private renderCatalog(adapterId: string, state: SigportState): TemplateResult {
     const sigport = this.sigport!;
+    const setting = this.appsLimit ?? sigport.adapter(adapterId)?.catalogLimit ?? 'auto';
+    const limit = typeof setting === 'number' ? setting : setting === 'auto' ? this.fitted.get(adapterId) : undefined;
     const { shown, hidden, more } = describeCatalog(sigport, adapterId, state, {
-      ...(this.appsLimit !== undefined && !Number.isNaN(this.appsLimit) ? { limit: this.appsLimit } : {}),
+      ...(limit !== undefined ? { limit } : {}),
       expanded: this.expanded.has(adapterId),
     });
     const usable = state.availability[adapterId] === 'ready';
     const words = (this.appsMore ?? more ?? this.t.moreApps).replace('{count}', String(hidden.length));
-    return html`<ul>
+    return html`<ul class="apps" data-adapter=${adapterId}>
       ${shown.map((app: CatalogRow) => {
         const tile = this.renderTile({ id: app.id, logo: app.logo, label: app.name });
         if (app.installed) {

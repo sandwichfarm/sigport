@@ -66,9 +66,33 @@ export interface Pairing {
   /** The button that starts it, such as `Show a pairing code`. */
   readonly label: string;
   /** Start pairing: give the code now, and the account once the signer answers. Stop when `signal` aborts. */
-  readonly start: (context: ActionContext) => Promise<{ readonly uri: string; readonly account: Promise<IAccount> }>;
+  readonly start: (context: PairingContext) => Promise<{
+    readonly uri: string;
+    readonly account: Promise<IAccount>;
+    /** Resolves if the relay goes away while waiting. sigport then moves to the next relay with a new code. */
+    readonly lost?: Promise<unknown>;
+  }>;
   /** Start as soon as the view opens, so the code shows without a click. Default `true`. */
   readonly auto?: boolean;
+  /**
+   * Relays the code can name, tried in order. sigport checks each one and calls
+   * `start` with the first that answers as `relay`. The person can change them.
+   */
+  readonly relays?: readonly string[];
+}
+
+/** What a pairing's `start` is given. */
+export interface PairingContext extends ActionContext {
+  /** The relay that answered, when the pairing declares `relays`. */
+  readonly relay?: string;
+}
+
+/** A relay being checked before a pairing code names it. */
+export interface RelayCheck {
+  readonly url: string;
+  readonly status: 'waiting' | 'checking' | 'ok' | 'failed';
+  /** How long it took to answer, in ms. */
+  readonly ms?: number;
 }
 
 /**
@@ -159,8 +183,8 @@ export interface Adapter {
   readonly notes?: Partial<Record<Exclude<Availability, 'ready'>, string>>;
   /** Apps that provide this way to sign in. With a catalog, the row gets a square that opens the list. */
   readonly catalog?: readonly CatalogApp[];
-  /** How many apps to list before a `Show more` button. All of them by default. */
-  readonly catalogLimit?: number;
+  /** How many apps to list before a `Show more` button: a number, `'auto'` (as many as fit the window; the panel's default) or `'none'`. */
+  readonly catalogLimit?: number | 'auto' | 'none';
   /** The words on that button, such as `Show {count} more`. The UI's own words by default. */
   readonly catalogMore?: string;
   /** Whether it works on this page. Without `detect`, it is always `ready`. Must not prompt. */

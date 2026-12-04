@@ -21,11 +21,12 @@ A signer on another device ([NIP-46](https://github.com/nostr-protocol/nips/blob
 
 ```ts
 import { remote, DEFAULT_PAIRING_RELAYS } from '@sigport/core/adapters/remote';
-remote({ relays?, pool?, apps?, appsLimit?, appsMore?, autoPairing?, scheme?, label?, note? });
+remote({ relays?, dropAfterMs?, pool?, apps?, appsLimit?, appsMore?, autoPairing?, scheme?, label?, note? });
 ```
 
 - **Signing in:** show a `nostrconnect://` QR code and wait for the signer to accept, or paste the `bunker://` code the signer gives.
-- **`relays`:** where the pairing code asks the signer to answer. Defaults to `DEFAULT_PAIRING_RELAYS`.
+- **`relays`:** where the pairing code asks the signer to answer, tried in order. sigport checks each before showing a code and uses the first that answers. Defaults to `DEFAULT_PAIRING_RELAYS`. The person can change them; see [Pairing relays](../guide/apps#pairing-relays).
+- **`dropAfterMs`:** if the relay stays disconnected this long while the code is shown, a new code is made on the next relay. 5000 by default.
 - **`pool`:** an applesauce `RelayPool` to share. A new one is made otherwise.
 - **Catalog:** shown under the form. It includes Amber, Primal, Aegis, Clave, Nsec.app and Keycast.
 
