@@ -1,6 +1,6 @@
 ---
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-const url = 'https://sandwichfarm.github.io/sigport/';
+const url = 'https://sigport.dev/';
 const docs = `${base}/docs/`;
 const title = 'sigport · Nostr sign-in for any web app';
 const description =
@@ -200,7 +200,7 @@ const frameworks = ['HTML', 'React', 'Vue', 'Svelte', 'Solid', 'Angular'];
             inputSchema: { type: 'object', properties: { framework: { type: 'string', enum: ['html', 'react', 'vue', 'svelte', 'solid', 'angular'] } } },
             async execute({ framework = 'html' }: { framework?: string }) {
               const pkg = framework === 'html' || framework === 'angular' ? '@sigport/elements' : `@sigport/${framework}`;
-              return { content: [{ type: 'text', text: `npm i ${pkg}\nDocs: https://sandwichfarm.github.io/sigport/docs/guide/frameworks\nSkills: npx skills add sandwichfarm/sigport` }] };
+              return { content: [{ type: 'text', text: `npm i ${pkg}\nDocs: https://sigport.dev/docs/guide/frameworks\nSkills: npx skills add sandwichfarm/sigport` }] };
             },
           },
         ],

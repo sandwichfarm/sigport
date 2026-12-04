@@ -14,7 +14,7 @@
     "url": "git+https://github.com/sandwichfarm/sigport.git",
     "directory": "packages/elements"
   },
-  "homepage": "https://sandwichfarm.github.io/sigport/",
+  "homepage": "https://sigport.dev/",
   "keywords": [
     "nostr",
     "web-components",

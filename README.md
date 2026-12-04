@@ -10,7 +10,7 @@ Nostr sign-in for any web app. Browser extensions, remote signers, passkeys and 
 [![CI](https://img.shields.io/github/actions/workflow/status/sandwichfarm/sigport/ci.yml?style=for-the-badge&label=CI)](https://github.com/sandwichfarm/sigport/actions)
 [![Stars](https://img.shields.io/github/stars/sandwichfarm/sigport?style=for-the-badge)](https://github.com/sandwichfarm/sigport/stargazers)
 
-[Website](https://sandwichfarm.github.io/sigport/) · [Docs](https://sandwichfarm.github.io/sigport/docs/) · [Write an adapter](https://sandwichfarm.github.io/sigport/docs/adapters/writing) · [Agent skills](#agent-skills)
+[Website](https://sigport.dev/) · [Docs](https://sigport.dev/docs/) · [Write an adapter](https://sigport.dev/docs/adapters/writing) · [Agent skills](#agent-skills)
 
 </div>
 
@@ -65,7 +65,7 @@ import { SignIn } from '@sigport/react';
 <SignIn appName="My app" exclude="okx,onekey" onSignIn={(account) => setUser(account)} />;
 ```
 
-Vue, Svelte, Solid and Angular are the same component under their own conventions. See [Frameworks](https://sandwichfarm.github.io/sigport/docs/guide/frameworks).
+Vue, Svelte, Solid and Angular are the same component under their own conventions. See [Frameworks](https://sigport.dev/docs/guide/frameworks).
 
 ### With your own UI
 
@@ -82,7 +82,7 @@ sigport.subscribe((state) => {
 });
 ```
 
-React, Vue, Svelte and Solid each get a native binding for this (`useSigport`, `sigportStore`). See [Your own UI](https://sandwichfarm.github.io/sigport/docs/guide/headless).
+React, Vue, Svelte and Solid each get a native binding for this (`useSigport`, `sigportStore`). See [Your own UI](https://sigport.dev/docs/guide/headless).
 
 ## Choosing sign-in methods
 
@@ -99,7 +99,7 @@ all({ exclude: ['okx', 'onekey'] });       // all, minus some
 
 With the elements, use attributes instead: `exclude="okx,onekey"` or `include="extension,remote,passkey"`.
 
-To keep the other adapters out of your bundle, pass the session to the panel yourself and register the elements from `@sigport/elements`, not `@sigport/elements/define` (which imports them all). [Choosing sign-in methods](https://sandwichfarm.github.io/sigport/docs/guide/choosing-methods#only-the-ones-you-name) shows how.
+To keep the other adapters out of your bundle, pass the session to the panel yourself and register the elements from `@sigport/elements`, not `@sigport/elements/define` (which imports them all). [Choosing sign-in methods](https://sigport.dev/docs/guide/choosing-methods#only-the-ones-you-name) shows how.
 
 | Adapter | Signs in with | Kind |
 |---|---|---|
@@ -152,7 +152,7 @@ export const myWallet = () =>
 - **Needs a form or a QR code?** Describe it as a `view` (fields, actions, pairing), and the panel draws it.
 - **Has apps people can install?** Give it a `catalog`, and the row gets a square that opens the list.
 
-The full contract is in [Writing an adapter](https://sandwichfarm.github.io/sigport/docs/adapters/writing).
+The full contract is in [Writing an adapter](https://sigport.dev/docs/adapters/writing).
 
 ## Packages
 
@@ -221,14 +221,14 @@ sigport/
 
 | Resource | Description |
 |---|---|
-| [Getting started](https://sandwichfarm.github.io/sigport/docs/guide/getting-started) | Install, add the panel, get the account |
-| [Choosing sign-in methods](https://sandwichfarm.github.io/sigport/docs/guide/choosing-methods) | Include, exclude, options per adapter, ordering |
-| [Frameworks](https://sandwichfarm.github.io/sigport/docs/guide/frameworks) | React, Vue, Svelte, Solid, Angular, HTML |
-| [Your own UI](https://sandwichfarm.github.io/sigport/docs/guide/headless) | The headless store and the presentation helpers |
-| [Theming and customizing](https://sandwichfarm.github.io/sigport/docs/guide/customize) | Tokens, parts, words, subclassing |
-| [Built-in adapters](https://sandwichfarm.github.io/sigport/docs/adapters/) | Every adapter and its options |
-| [API reference](https://sandwichfarm.github.io/sigport/docs/reference/api) | Every option, state field and action |
-| [Coming from kernl](https://sandwichfarm.github.io/sigport/docs/guide/kernl) | Keeping kernl's keys and stored accounts |
+| [Getting started](https://sigport.dev/docs/guide/getting-started) | Install, add the panel, get the account |
+| [Choosing sign-in methods](https://sigport.dev/docs/guide/choosing-methods) | Include, exclude, options per adapter, ordering |
+| [Frameworks](https://sigport.dev/docs/guide/frameworks) | React, Vue, Svelte, Solid, Angular, HTML |
+| [Your own UI](https://sigport.dev/docs/guide/headless) | The headless store and the presentation helpers |
+| [Theming and customizing](https://sigport.dev/docs/guide/customize) | Tokens, parts, words, subclassing |
+| [Built-in adapters](https://sigport.dev/docs/adapters/) | Every adapter and its options |
+| [API reference](https://sigport.dev/docs/reference/api) | Every option, state field and action |
+| [Coming from kernl](https://sigport.dev/docs/guide/kernl) | Keeping kernl's keys and stored accounts |
 
 ## Contributing
 

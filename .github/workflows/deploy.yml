@@ -1,4 +1,4 @@
-name: Pages
+name: Deploy
 
 on:
   push:
@@ -7,16 +7,18 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
+  deployments: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: bunny-production
+  cancel-in-progress: false
 
 jobs:
-  build:
+  deploy:
     runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://sigport.dev
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -26,24 +28,18 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - run: pnpm test
       - run: pnpm site:build
       - run: pnpm docs:build
-      - name: Assemble the site and the docs
+      - name: Put the docs under /docs on the site
         run: |
-          mkdir -p public
-          cp -r site/dist/. public/
           mkdir -p public/docs
+          cp -r site/dist/. public/
           cp -r docs/.vitepress/dist/. public/docs/
-          touch public/.nojekyll
-      - uses: actions/upload-pages-artifact@v3
+      - name: Publish to Bunny
+        uses: BunnyWay/actions/deploy-site@931a74b9c45ea9f9f01435fbbf1649830e67d3b3
         with:
-          path: public
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          site: sigport
+          directory: public
+          api_key: ${{ secrets.BUNNYNET_API_KEY }}
+          cli_version: '0.21.1'

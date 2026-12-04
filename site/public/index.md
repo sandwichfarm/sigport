@@ -19,7 +19,7 @@ npm i @sigport/elements
 
 ## Links
 
-- Docs: https://sandwichfarm.github.io/sigport/docs/
+- Docs: https://sigport.dev/docs/
 - Source: https://github.com/sandwichfarm/sigport
 - Agent skills: `npx skills add sandwichfarm/sigport`
-- For agents: https://sandwichfarm.github.io/sigport/llms.txt
+- For agents: https://sigport.dev/llms.txt

@@ -10,7 +10,7 @@
     "url": "git+https://github.com/sandwichfarm/sigport.git",
     "directory": "packages/svelte"
   },
-  "homepage": "https://sandwichfarm.github.io/sigport/",
+  "homepage": "https://sigport.dev/",
   "keywords": [
     "nostr",
     "svelte",

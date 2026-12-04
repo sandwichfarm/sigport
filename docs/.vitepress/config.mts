@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitepress';
 
-const base = process.env.DOCS_BASE ?? '/sigport/docs/';
+const base = process.env.DOCS_BASE ?? '/docs/';
 
 export default defineConfig({
   title: 'sigport',
@@ -9,7 +9,7 @@ export default defineConfig({
   lang: 'en',
   cleanUrls: true,
   lastUpdated: true,
-  sitemap: { hostname: 'https://sandwichfarm.github.io/sigport/docs/' },
+  sitemap: { hostname: 'https://sigport.dev/docs/' },
   head: [
     ['link', { rel: 'icon', href: `${base}favicon.svg`, type: 'image/svg+xml' }],
     ['meta', { name: 'theme-color', content: '#18181b' }],
@@ -24,7 +24,7 @@ export default defineConfig({
       { text: 'Guide', link: '/guide/getting-started' },
       { text: 'Adapters', link: '/adapters/' },
       { text: 'Reference', link: '/reference/api' },
-      { text: 'Home', link: 'https://sandwichfarm.github.io/sigport/' },
+      { text: 'Home', link: 'https://sigport.dev/' },
     ],
     sidebar: [
       {
