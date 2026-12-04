@@ -7,7 +7,7 @@
   "sideEffects": false,
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sandwichfarm/sigport.git",
+    "url": "git+https://github.com/sigport/sigport.git",
     "directory": "packages/svelte"
   },
   "homepage": "https://sigport.dev/",

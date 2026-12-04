@@ -6,9 +6,9 @@
 
 Nostr sign-in for any web app. Browser extensions, remote signers, passkeys and wallets behind one adapter interface.
 
-[![License](https://img.shields.io/github/license/sandwichfarm/sigport?style=for-the-badge)](https://github.com/sandwichfarm/sigport/blob/main/LICENSE)
-[![CI](https://img.shields.io/github/actions/workflow/status/sandwichfarm/sigport/ci.yml?style=for-the-badge&label=CI)](https://github.com/sandwichfarm/sigport/actions)
-[![Stars](https://img.shields.io/github/stars/sandwichfarm/sigport?style=for-the-badge)](https://github.com/sandwichfarm/sigport/stargazers)
+[![License](https://img.shields.io/github/license/sigport/sigport?style=for-the-badge)](https://github.com/sigport/sigport/blob/main/LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/sigport/sigport/ci.yml?style=for-the-badge&label=CI)](https://github.com/sigport/sigport/actions)
+[![Stars](https://img.shields.io/github/stars/sigport/sigport?style=for-the-badge)](https://github.com/sigport/sigport/stargazers)
 
 [Website](https://sigport.dev/) · [Docs](https://sigport.dev/docs/) · [Write an adapter](https://sigport.dev/docs/adapters/writing) · [Agent skills](#agent-skills)
 
@@ -185,7 +185,7 @@ graph TD
 The repository ships skills for coding agents in the [skills.sh](https://skills.sh) format:
 
 ```sh
-npx skills add sandwichfarm/sigport
+npx skills add sigport/sigport
 ```
 
 | Skill | For |
@@ -233,7 +233,7 @@ sigport/
 ## Contributing
 
 ```sh
-git clone https://github.com/sandwichfarm/sigport.git
+git clone https://github.com/sigport/sigport.git
 cd sigport
 pnpm install
 pnpm build && pnpm test
@@ -243,8 +243,8 @@ pnpm docs:dev                                # the docs
 
 A new sign-in method is a new folder in `packages/core/src/adapters/`. Issues and pull requests are welcome.
 
-<a href="https://github.com/sandwichfarm/sigport/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=sandwichfarm/sigport" alt="Contributors" />
+<a href="https://github.com/sigport/sigport/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=sigport/sigport" alt="Contributors" />
 </a>
 
 ## License
@@ -255,6 +255,6 @@ A new sign-in method is a new folder in `packages/core/src/adapters/`. Issues an
 
 <div align="center">
 
-[![Star History Chart](https://api.star-history.com/svg?repos=sandwichfarm/sigport&type=Date)](https://star-history.com/#sandwichfarm/sigport&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=sigport/sigport&type=Date)](https://star-history.com/#sigport/sigport&Date)
 
 </div>

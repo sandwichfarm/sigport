@@ -3,7 +3,7 @@
 sigport comes with skills for coding agents (Claude Code, Cursor, Codex and others), in the [skills.sh](https://skills.sh) format. Install them into a project:
 
 ```sh
-npx skills add sandwichfarm/sigport
+npx skills add sigport/sigport
 ```
 
 | Skill | Teaches the agent to |
@@ -13,4 +13,4 @@ npx skills add sandwichfarm/sigport
 | `sigport-headless-ui` | Build a custom UI on the headless store |
 | `sigport-customize-components` | Restyle, reword, extend or subclass the built-in components |
 
-The skills live in [`skills/`](https://github.com/sandwichfarm/sigport/tree/main/skills) in the repository.
+The skills live in [`skills/`](https://github.com/sigport/sigport/tree/main/skills) in the repository.
