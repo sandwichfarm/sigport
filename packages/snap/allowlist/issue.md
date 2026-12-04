@@ -12,7 +12,7 @@ Title: [New Snap] sigport Nostr Signer
 | `endowment:rpc` (`dapps: true`, `snaps: false`) | Connected pages call it; other Snaps cannot |
 | `snap_dialog` | The signing confirmation |
 
-**Versions:** `0.1.0`, checksum `ssVu6mbVGZeNn6wHgSEM2VCJ3lb4xc22XcVEObMveTk=`
+**Versions:** `0.1.0`, checksum `mLZ/807pJTIWgk45Vfp1nKEM40h+uAaRNlyTVztXSDo=`
 
 ## Checklist
 
@@ -25,6 +25,8 @@ All items in the list below needs to be satisfied.
 - [ ] For vulnerabilities that have been deemed necessary to be addressed, are the links to the fixes attached to this issue? <!-- audited commit and fix commit -->
 - [ ] For vulnerabilities that have been deemed not necessary to be addressed, is a reason for each of them documented in this issue?
 - [ ] The corresponding pull request in this repo has been merged.
+
+**Snapper:** two findings, both risk 1, both the property name `created_at`. NIP-01 defines that field name.
 
 **Testing:** the Snap has two Jest suites in MetaMask's simulator (`@metamask/snaps-jest`):
 - one tests the Snap's own methods

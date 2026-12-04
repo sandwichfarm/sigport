@@ -79,7 +79,7 @@ Verifying signatures inside Jest happens in a child Node process, because noble'
 1. **Version and changelog:** set the version in `package.json` and `snap.manifest.json`, and add a `CHANGELOG.md` entry.
 2. **Build:** `pnpm build` at the root. It writes the new shasum into the manifest. Commit that.
 3. **Test:** `pnpm test`, `pnpm --filter @sigport/nostr-snap check`, and the Flask run.
-4. **Publish:** `npm publish` from `packages/snap`. Check that the published tarball's `snap.manifest.json` shasum matches the committed one (`npm pack @sigport/nostr-snap@<version>`).
+4. **Publish:** `pnpm publish --access public` from `packages/snap`. Not `npm publish`: pnpm rewrites the `workspace:*` dev dependency on `@sigport/core`, and npm would ship it as written. Check that the published tarball's `snap.manifest.json` shasum matches the committed one (`npm pack @sigport/nostr-snap@<version>`).
 5. **Allowlist:** allowlist the version. See [`allowlist/README.md`](allowlist/README.md).
 
 ## License

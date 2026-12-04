@@ -13,6 +13,13 @@ This folder holds everything the submission needs:
 | [`images/`](images/) | Its three screenshots (960×540), copied to `src/images/@sigport/nostr-snap/` in the registry |
 | [`directory-form.md`](directory-form.md) | Answers for MetaMask's Snaps Directory form |
 
+## Checked so far
+
+- **Registry tests:** the entry passes the registry's own test suite (`yarn jest`, 11 tests) on `4492926`, in `node:22`.
+- **Not yet checked:** `yarn verify-snaps --diff` downloads the package from npm, so it can only run after publishing.
+- **Flask:** the Snap installs and signs in MetaMask Flask 13.59.0.
+- **Release MetaMask:** not tried. Release MetaMask refuses Snaps that aren't allowlisted, so it can't be tested before listing.
+
 ## Blockers, in order
 
 1. **MetaMask has paused submissions.** On 30 November 2026, MetaMask paused new Snap submissions from third-party developers ([notice](https://docs.metamask.io/snaps/how-to/get-allowlisted/), [docs change](https://github.com/MetaMask/metamask-docs/pull/3090)). Snaps already listed keep working. Watch that page and the [Builder Hub](https://builder.metamask.com) for the reopening.
@@ -22,7 +29,12 @@ This folder holds everything the submission needs:
    - **Two commits:** keep the audited commit and the commit with the fixes. MetaMask asks for both.
    - **Findings:** medium-severity and higher findings must be fixed.
    - **Report:** must be public, and is linked from the issue and from `metadata.audits` in the entry.
-4. **A Snapper scan.** Run [Snapper](https://github.com/sayfer-io/Snapper) on `packages/snap` and resolve what it reports. `pnpm --filter @sigport/nostr-snap check` covers the rest of MetaMask's hygiene list:
+4. **A Snapper scan:** done. [Snapper](https://github.com/sayfer-io/Snapper) at `66ea315`, run on `packages/snap` on 4 December 2026, reports two findings, both risk 1. Each one is the property name `created_at`. NIP-01 defines that field, so it stays as it is. Rerun Snapper before submitting. The npm build of Snapper doesn't install (it ships a `workspace:` dependency), so build it from source, in a container:
+   ```sh
+   docker run --rm -v "$PWD/packages/snap:/snap:ro" node:22 bash -c \
+     "git clone -q --depth 1 https://github.com/sayfer-io/Snapper.git /s && cd /s && npm install && npm run build && node dist/main.js -p /snap"
+   ```
+   `pnpm --filter @sigport/nostr-snap check` covers the rest of MetaMask's hygiene list:
    - matching versions and package names
    - no `console` calls and no to-do comments
    - no `Math.random`

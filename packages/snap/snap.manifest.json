@@ -8,7 +8,7 @@
     "directory": "packages/snap"
   },
   "source": {
-    "shasum": "ssVu6mbVGZeNn6wHgSEM2VCJ3lb4xc22XcVEObMveTk=",
+    "shasum": "mLZ/807pJTIWgk45Vfp1nKEM40h+uAaRNlyTVztXSDo=",
     "location": {
       "npm": {
         "filePath": "dist/bundle.js",
