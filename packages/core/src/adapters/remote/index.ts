@@ -1,5 +1,6 @@
 import { NostrConnectAccount } from 'applesauce-accounts/accounts';
 import { RelayPool } from 'applesauce-relay';
+import type { IAccount } from 'applesauce-accounts';
 import { NostrConnectSigner } from 'applesauce-signers';
 import { defineAdapter } from '../../define.js';
 import { signers } from '@sigport/apps';
@@ -46,6 +47,16 @@ export interface RemoteOptions extends AppsOptions {
   readonly pool?: ConstructorParameters<typeof NostrConnectSigner>[0]['pool'];
   /** Show the pairing code as soon as the view opens. `false` waits for a click on `Show a pairing code`. Default `true`. */
   readonly autoPairing?: boolean;
+  /**
+   * NIP-46 permissions to ask the signer for, such as `sign_event:1` or `nip44_encrypt`.
+   * Sent with the pairing code and with the `connect` request for a pasted code. None by default.
+   */
+  readonly permissions?: readonly string[];
+  /**
+   * Event kinds to ask permission to sign: `[1, 30023]` asks for `get_public_key`, `sign_event:1` and `sign_event:30023`.
+   * Added to `permissions`.
+   */
+  readonly kinds?: readonly number[];
   /** The scheme a pasted code must start with. */
   readonly scheme?: string;
   readonly label?: string;
@@ -63,6 +74,7 @@ export interface RemoteOptions extends AppsOptions {
  */
 export const remote = (options: RemoteOptions = {}) => {
   const scheme = options.scheme ?? 'bunker';
+  const permissions = requestedPermissions(options);
   return defineAdapter({
     id: 'remote',
     kind: 'remote',
@@ -91,7 +103,10 @@ export const remote = (options: RemoteOptions = {}) => {
           run: async ({ values }) => {
             const code = (values.code ?? '').trim();
             if (!code.startsWith(`${scheme}://`)) throw new Error('invalid:pairing-code');
-            const signer = await NostrConnectSigner.fromBunkerURI(code, options.pool ? { pool: options.pool } : {});
+            const signer = await NostrConnectSigner.fromBunkerURI(code, {
+              ...(options.pool ? { pool: options.pool } : {}),
+              ...(permissions ? { permissions } : {}),
+            });
             return new NostrConnectAccount(await signer.getPublicKey(), signer);
           },
         },
@@ -104,7 +119,12 @@ export const remote = (options: RemoteOptions = {}) => {
           // sigport checked the relays and passes the one that answered.
           const relays = relay ? [relay] : [...(options.relays ?? DEFAULT_PAIRING_RELAYS)];
           const signer = new NostrConnectSigner({ relays, ...(options.pool ? { pool: options.pool } : {}) });
-          const uri = signer.getNostrConnectURI({ name: app.name, ...(app.url ? { url: app.url } : {}), ...(app.image ? { image: app.image } : {}) });
+          const uri = signer.getNostrConnectURI({
+            name: app.name,
+            ...(app.url ? { url: app.url } : {}),
+            ...(app.image ? { image: app.image } : {}),
+            ...(permissions ? { permissions } : {}),
+          });
           // Stopped before a signer answered: close the relay subscription it was listening on.
           signal.addEventListener('abort', () => void (signer.isConnected ? undefined : signer.close().catch(() => undefined)), { once: true });
           const account = (async () => {
@@ -119,3 +139,33 @@ export const remote = (options: RemoteOptions = {}) => {
     }),
   });
 };
+
+/** The permissions `options` asks for, without repeats, or `undefined` when it asks for none. */
+function requestedPermissions(options: Pick<RemoteOptions, 'permissions' | 'kinds'>): string[] | undefined {
+  const all = [...(options.permissions ?? []), ...(options.kinds?.length ? NostrConnectSigner.buildSigningPermissions([...options.kinds]) : [])];
+  return all.length ? [...new Set(all)] : undefined;
+}
+
+/** Whether `account` is a remote signer (NIP-46) account, whose signer is a `NostrConnectSigner`. */
+export function isRemoteAccount(account: IAccount | null | undefined): account is NostrConnectAccount {
+  // By shape, not `instanceof`: an app may load its own copy of applesauce-signers.
+  return account?.type === NostrConnectAccount.type && typeof (account.signer as Partial<NostrConnectSigner> | undefined)?.getNbunksec === 'function';
+}
+
+/**
+ * The session of a remote signer account as an `nbunksec`, for a server to
+ * sign with after the browser closes: `NostrConnectSigner.fromNbunksec(nbunksec)`.
+ * It holds the client secret key, so treat it like a password.
+ *
+ * Throws `invalid:not-remote-account` for an account that is not a remote signer.
+ *
+ * @example
+ * ```ts
+ * const account = sigport.state.active;
+ * if (isRemoteAccount(account)) await fetch('/session', { method: 'POST', body: exportSession(account) });
+ * ```
+ */
+export function exportSession(account: IAccount | null | undefined): string {
+  if (!isRemoteAccount(account)) throw new Error('invalid:not-remote-account');
+  return account.signer.getNbunksec();
+}

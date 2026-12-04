@@ -20,15 +20,49 @@ extension({ apps?, appsLimit?, appsMore?, label?, note? });
 A signer on another device ([NIP-46](https://github.com/nostr-protocol/nips/blob/master/46.md)).
 
 ```ts
-import { remote, DEFAULT_PAIRING_RELAYS } from '@sigport/core/adapters/remote';
-remote({ relays?, dropAfterMs?, pool?, apps?, appsLimit?, appsMore?, autoPairing?, scheme?, label?, note? });
+import { remote, exportSession, isRemoteAccount, DEFAULT_PAIRING_RELAYS } from '@sigport/core/adapters/remote';
+remote({ relays?, dropAfterMs?, pool?, permissions?, kinds?, apps?, appsLimit?, appsMore?, autoPairing?, scheme?, label?, note? });
 ```
 
 - **Signing in:** show a `nostrconnect://` QR code and wait for the signer to accept, or paste the `bunker://` code the signer gives.
 - **`relays`:** where the pairing code asks the signer to answer, tried in order. sigport checks each before showing a code and uses the first that answers. Defaults to `DEFAULT_PAIRING_RELAYS`. The person can change them; see [Pairing relays](../guide/apps#pairing-relays).
 - **`dropAfterMs`:** if the relay stays disconnected this long while the code is shown, a new code is made on the next relay. 5000 by default.
 - **`pool`:** an applesauce `RelayPool` to share. A new one is made otherwise.
+- **`permissions`:** [NIP-46 permissions](https://github.com/nostr-protocol/nips/blob/master/46.md#permissions) to ask the signer for, such as `sign_event:1` or `nip44_encrypt`. None by default, so the signer decides.
+- **`kinds`:** event kinds to ask permission to sign, added to `permissions`. `kinds: [1, 30023]` asks for `get_public_key`, `sign_event:1` and `sign_event:30023`. Both options apply to the pairing code (as its `perms`) and to a pasted `bunker://` code (with the `connect` request).
 - **Catalog:** shown under the form. It includes Amber, Primal, Aegis, Clave, Nsec.app and Keycast.
+
+### Signing from a server
+
+An app that posts for someone after they close the browser (scheduled posts, a bot, a background worker) can pair in the browser with sigport, then hand the session to its server once:
+
+```ts
+import { createSigport } from '@sigport/core';
+import { remote, exportSession, isRemoteAccount } from '@sigport/core/adapters/remote';
+
+const sigport = createSigport({
+  adapters: [remote({ kinds: [1, 30023] })],
+  storage: null, // the server keeps the session; the browser doesn't need to
+});
+
+// subscribe() runs on every change, so send each session once.
+let sent: string | undefined;
+sigport.subscribe(({ active }) => {
+  if (!isRemoteAccount(active) || active.pubkey === sent) return;
+  sent = active.pubkey;
+  void fetch('/api/session', { method: 'POST', body: exportSession(active) });
+});
+```
+
+```ts
+// On the server
+import { NostrConnectSigner } from 'applesauce-signers';
+const signer = await NostrConnectSigner.fromNbunksec(nbunksec, { pool });
+```
+
+- **`exportSession(account)`:** the session as an `nbunksec`. It throws `invalid:not-remote-account` for any other account. `isRemoteAccount(account)` tells you first.
+- **The `nbunksec` is a secret.** It holds the client key the signer trusts, so anyone with it can ask the signer to sign. Send it over HTTPS only, and store it like a password.
+- **Use `storage: null`** (or a `StorageLike` you control) when the session goes to a server. Otherwise the same client key also stays in `localStorage`, at `sigport:accounts:v1`.
 
 ## metamask
 
