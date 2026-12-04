@@ -81,6 +81,8 @@ export interface SignInProps {
   readonly appsMore?: string;
   /** Wait for a click before showing the remote signer's pairing code. */
   readonly manualPairing?: boolean;
+  /** A shorter layout for tight spaces. */
+  readonly compact?: boolean;
   /** How long each pairing relay gets to answer, in ms. */
   readonly relayTimeout?: number;
   /** Suggest relays from relay monitors (NIP-66) when a relay is typed. */
@@ -136,6 +138,7 @@ function useElement(tag: 'sigport-signin' | 'sigport-button', props: SignInProps
     ...(props.appsLimit !== undefined ? { 'apps-limit': String(props.appsLimit) } : {}),
     ...(props.appsMore ? { 'apps-more': props.appsMore } : {}),
     ...(props.manualPairing ? { 'manual-pairing': '' } : {}),
+    ...(props.compact ? { compact: '' } : {}),
     ...(props.relayTimeout !== undefined ? { 'relay-timeout': String(props.relayTimeout) } : {}),
     ...(props.suggestRelays ? { 'suggest-relays': '' } : {}),
     ...(props.relayMonitors ? { 'relay-monitors': joined(props.relayMonitors) } : {}),

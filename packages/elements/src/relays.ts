@@ -193,6 +193,7 @@ export class SigportRelays extends LitElement {
             .value=${this.query}
             @input=${(event: InputEvent) => void this.type((event.target as HTMLInputElement).value)}
             @keydown=${(event: KeyboardEvent) => this.keys(event)}
+            @focus=${() => void this.sigport?.suggestRelays('', 0)}
           />
           <button type="submit" class="btn" part="button" ?disabled=${!this.query.trim() || this.adding}>${this.adding ? t.checking : t.add}</button>
         </div>

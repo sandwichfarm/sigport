@@ -616,7 +616,8 @@ export class SigportSignIn extends LitElement {
   private renderCatalog(adapterId: string, state: SigportState): TemplateResult {
     const sigport = this.sigport!;
     const setting = this.appsLimit ?? sigport.adapter(adapterId)?.catalogLimit ?? 'auto';
-    const limit = typeof setting === 'number' ? setting : setting === 'auto' ? this.fitted.get(adapterId) : undefined;
+    // `none`, and `auto` before anything is measured, list them all, whatever the adapter's own number.
+    const limit = typeof setting === 'number' ? setting : setting === 'auto' ? (this.fitted.get(adapterId) ?? Infinity) : Infinity;
     const { shown, hidden, more } = describeCatalog(sigport, adapterId, state, {
       ...(limit !== undefined ? { limit } : {}),
       expanded: this.expanded.has(adapterId),

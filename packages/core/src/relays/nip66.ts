@@ -44,7 +44,8 @@ export function durationMs(value: number | string | undefined, fallback: number)
 function fromMonitors(monitors: readonly string[], authors: readonly string[] | undefined, timeoutMs: number) {
   return ({ since, signal }: { since: number; signal: AbortSignal }): Promise<Event[]> =>
     Promise.all(
-      monitors.map(
+      // `relaypag.es` and `wss://relaypag.es` both work; anything else is dropped.
+      [...new Set(monitors.map((monitor) => relayAddress(monitor)).filter((monitor): monitor is string => Boolean(monitor)))].map(
         (url) =>
           new Promise<Event[]>((resolve) => {
             const events: Event[] = [];
@@ -82,17 +83,23 @@ function fromMonitors(monitors: readonly string[], authors: readonly string[] | 
     ).then((lists) => lists.flat());
 }
 
-/** Turn monitor reports into suggestions: verified, recent, public relays that need no payment or login. */
-export function suggestionsFrom(events: readonly Event[], options: { readonly since: number; readonly authors?: readonly string[] }): RelaySuggestion[] {
+interface Report {
+  readonly event: Event;
+  readonly url: string;
+}
+
+/**
+ * The cheap checks, before any signature is verified: recent, trusted,
+ * public relays that need no payment or login, and only the newest report
+ * per monitor and relay (monitors republish often).
+ */
+function candidates(events: readonly Event[], options: { readonly since: number; readonly authors?: readonly string[] }): Report[] {
   const trusted = options.authors?.length ? new Set(options.authors) : null;
-  const byUrl = new Map<string, { url: string; name?: string; rtt?: number; monitors: Set<string>; checkedAt: number }>();
+  const newest = new Map<string, Report>();
   for (const event of events) {
     try {
-      if (event.kind !== 30166 || event.created_at < options.since) continue;
+      if (!event || event.kind !== 30166 || typeof event.created_at !== 'number' || event.created_at < options.since) continue;
       if (trusted && !trusted.has(event.pubkey)) continue;
-      // Verify a plain copy: nostr-tools remembers a verified event on the object itself, and a copy made with spread keeps that mark.
-      const { id, pubkey, created_at, kind, tags, content, sig } = event;
-      if (!verifyEvent({ id, pubkey, created_at, kind, tags, content, sig })) continue;
       const tag = (name: string) => event.tags.filter((entry) => entry[0] === name).map((entry) => entry[1] ?? '');
       const url = relayAddress(tag('d')[0] ?? '');
       if (!url) continue;
@@ -100,27 +107,64 @@ export function suggestionsFrom(events: readonly Event[], options: { readonly si
       if (network && network !== 'clearnet') continue;
       const requirements = tag('R');
       if (requirements.includes('auth') || requirements.includes('payment')) continue;
-      const rtt = Number(tag('rtt-open')[0]);
-      let name: string | undefined;
-      try {
-        const info = JSON.parse(event.content || '{}') as { name?: unknown };
-        if (typeof info.name === 'string' && info.name.trim()) name = info.name.trim().slice(0, 60);
-      } catch {
-        // Content without relay info is fine.
-      }
-      const entry = byUrl.get(url) ?? { url, monitors: new Set<string>(), checkedAt: 0 };
-      entry.monitors.add(event.pubkey);
-      entry.checkedAt = Math.max(entry.checkedAt, event.created_at);
-      if (Number.isFinite(rtt) && rtt > 0) entry.rtt = entry.rtt === undefined ? rtt : Math.min(entry.rtt, rtt);
-      if (name && !entry.name) entry.name = name;
-      byUrl.set(url, entry);
+      const key = `${event.pubkey}\n${url}`;
+      const kept = newest.get(key);
+      if (!kept || kept.event.created_at < event.created_at) newest.set(key, { event, url });
     } catch {
       // A malformed report is skipped.
     }
   }
+  return [...newest.values()];
+}
+
+function verified(report: Report): boolean {
+  try {
+    // Verify a plain copy: nostr-tools remembers a verified event on the object itself, and a copy made with spread keeps that mark.
+    const { id, pubkey, created_at, kind, tags, content, sig } = report.event;
+    return verifyEvent({ id, pubkey, created_at, kind, tags, content, sig });
+  } catch {
+    return false;
+  }
+}
+
+function summarize(reports: readonly Report[]): RelaySuggestion[] {
+  const byUrl = new Map<string, { url: string; name?: string; rtt?: number; monitors: Set<string>; checkedAt: number }>();
+  for (const { event, url } of reports) {
+    const rtt = Number(event.tags.find((entry) => entry[0] === 'rtt-open')?.[1]);
+    let name: string | undefined;
+    try {
+      const info = JSON.parse(event.content || '{}') as { name?: unknown };
+      if (typeof info.name === 'string' && info.name.trim()) name = info.name.trim().slice(0, 60);
+    } catch {
+      // Content without relay info is fine.
+    }
+    const entry = byUrl.get(url) ?? { url, monitors: new Set<string>(), checkedAt: 0 };
+    entry.monitors.add(event.pubkey);
+    entry.checkedAt = Math.max(entry.checkedAt, event.created_at);
+    if (Number.isFinite(rtt) && rtt > 0) entry.rtt = entry.rtt === undefined ? rtt : Math.min(entry.rtt, rtt);
+    if (name && !entry.name) entry.name = name;
+    byUrl.set(url, entry);
+  }
   return [...byUrl.values()]
     .map(({ monitors, ...rest }) => ({ ...rest, monitors: monitors.size }))
     .sort((a, b) => b.monitors - a.monitors || (a.rtt ?? 1e9) - (b.rtt ?? 1e9));
+}
+
+/** Turn monitor reports into suggestions: verified, recent, public relays that need no payment or login. */
+export function suggestionsFrom(events: readonly Event[], options: { readonly since: number; readonly authors?: readonly string[] }): RelaySuggestion[] {
+  return summarize(candidates(events, options).filter(verified));
+}
+
+/** The same, verifying in small batches so a page stays responsive while hundreds of reports are checked. */
+async function suggestionsFromSlowly(events: readonly Event[], options: { readonly since: number; readonly authors?: readonly string[] }, signal: AbortSignal): Promise<RelaySuggestion[]> {
+  const pending = candidates(events, options);
+  const kept: Report[] = [];
+  for (let start = 0; start < pending.length; start += 20) {
+    if (signal.aborted) return [];
+    for (const report of pending.slice(start, start + 20)) if (verified(report)) kept.push(report);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  return summarize(kept);
 }
 
 /**
@@ -132,7 +176,7 @@ export async function discoverRelays(options: RelaySuggestionOptions = {}, signa
     const since = Math.floor((Date.now() - durationMs(options.maxAge, 12 * 36e5)) / 1000);
     const source = options.source ?? fromMonitors(options.monitors ?? DEFAULT_RELAY_MONITORS, options.authors, options.timeoutMs ?? 5000);
     const events = await source({ since, signal });
-    return suggestionsFrom(events, { since, ...(options.authors ? { authors: options.authors } : {}) });
+    return await suggestionsFromSlowly(events, { since, ...(options.authors ? { authors: options.authors } : {}) }, signal);
   } catch {
     return [];
   }

@@ -31,6 +31,7 @@ function fakeProbe(down: string[] = []) {
 /** A pairing adapter with relays. `lose()` drops the relay of the latest code. */
 function pairsVia(relays: string[]) {
   const started: (string | undefined)[] = [];
+  const signals: AbortSignal[] = [];
   let lose = () => {};
   let answer: (pubkey: string) => void = () => {};
   const adapter = defineAdapter({
@@ -45,6 +46,7 @@ function pairsVia(relays: string[]) {
         relays,
         start: async ({ relay, signal }) => {
           started.push(relay);
+          signals.push(signal);
           const lost = new Promise<void>((resolve) => (lose = resolve));
           const account = new Promise<ReadonlyAccount>((resolve, reject) => {
             answer = (pubkey) => resolve(ReadonlyAccount.fromPubkey(pubkey));
@@ -55,7 +57,7 @@ function pairsVia(relays: string[]) {
       },
     },
   });
-  return { adapter, started, lose: () => lose(), answer: (pubkey: string) => answer(pubkey) };
+  return { adapter, started, signals, lose: () => lose(), answer: (pubkey: string) => answer(pubkey) };
 }
 
 const memory = () => {
@@ -134,6 +136,8 @@ describe('pairing relays', () => {
     await tick(20);
     expect(pairs.started).toEqual(['wss://a.example', 'wss://b.example']);
     expect(session.getState().pairing?.relay).toBe('wss://b.example');
+    // The signer waiting on the lost relay was stopped; the new one still waits.
+    expect(pairs.signals.map((signal) => signal.aborted)).toEqual([true, false]);
     pairs.lose();
     await tick(20);
     expect(session.getState().pairing).toBeNull();
@@ -178,6 +182,29 @@ describe('pairing relays', () => {
     await session.setPairingRelays(null);
     expect(session.pairingRelays()).toEqual(['wss://a.example']);
     expect(storage.map.has('sigport:pairing-relays:v1:pairs')).toBe(false);
+  });
+
+  it('with storage: null, a choice lasts this session only', async () => {
+    const { probe } = fakeProbe();
+    const pairs = pairsVia(['wss://a.example']);
+    const session = createSigport({ adapters: [pairs.adapter], storage: null, scope: {} as PageScope, probeRelay: probe });
+    await session.choose('pairs');
+    await tick(20);
+    await session.setPairingRelays(['mine.example']);
+    expect(session.pairingRelays()).toEqual(['wss://mine.example']);
+    expect(createSigport({ adapters: [pairs.adapter], storage: null, scope: {} as PageScope }).pairingRelays('pairs')).toEqual(['wss://a.example']);
+  });
+
+  it('destroy while relays are checked leaves no check open', async () => {
+    const { probe, log } = fakeProbe();
+    const { adapter } = pairsVia(['wss://a.example', 'wss://b.example']);
+    const session = createSigport({ adapters: [adapter], storage: null, scope: {} as PageScope, probeRelay: probe });
+    await session.choose('pairs');
+    await tick(1);
+    expect(log.open).toBe(1);
+    session.destroy();
+    await tick(20);
+    expect(log.open).toBe(0);
   });
 
   it('a junk stored list falls back to the adapter’s relays', () => {
@@ -244,6 +271,12 @@ describe('relay suggestions (NIP-66)', () => {
     expect(matchRelays(list, 'relay.pri').map((entry) => entry.url)).toEqual(['wss://relay.primal.net']);
     expect(matchRelays(list, 'primal').map((entry) => entry.url)).toEqual(['wss://relay.primal.net', 'wss://nos.lol']);
     expect(matchRelays(list, 'wss://relay.d').map((entry) => entry.url)).toEqual(['wss://relay.damus.io']);
+  });
+
+  it('keeps one report per monitor and relay, the newest', () => {
+    const monitor = generateSecretKey();
+    const suggestions = suggestionsFrom([report('wss://a.example', { key: monitor, rtt: 300, age: 3600 }), report('wss://a.example', { key: monitor, rtt: 40, age: 60 })], { since });
+    expect(suggestions).toEqual([expect.objectContaining({ url: 'wss://a.example', rtt: 40, monitors: 1 })]);
   });
 
   it('gives nothing, quietly, when monitors fail or have nothing recent', async () => {

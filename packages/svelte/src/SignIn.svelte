@@ -1,8 +1,8 @@
 <script>
   import { onMount } from 'svelte';
 
-  /** @type {{ sigport?: import('@sigport/core').Sigport, theme?: 'light' | 'dark' | 'auto', include?: string, exclude?: string, appName?: string, snapId?: string, hideApps?: boolean, appsLimit?: number | 'auto' | 'none', appsMore?: string, manualPairing?: boolean, relayTimeout?: number, suggestRelays?: boolean, relayMonitors?: string | string[], monitorPubkeys?: string | string[], monitorMaxAge?: string, strings?: Record<string, string>, bare?: boolean, onsignin?: (account: import('applesauce-accounts').IAccount) => void, onsignout?: () => void }} */
-  let { sigport, theme = 'auto', include, exclude, appName, snapId, hideApps = false, appsLimit, appsMore, manualPairing = false, relayTimeout, suggestRelays = false, relayMonitors, monitorPubkeys, monitorMaxAge, strings, bare = false, onsignin, onsignout } = $props();
+  /** @type {{ sigport?: import('@sigport/core').Sigport, theme?: 'light' | 'dark' | 'auto', include?: string, exclude?: string, appName?: string, snapId?: string, hideApps?: boolean, appsLimit?: number | 'auto' | 'none', appsMore?: string, manualPairing?: boolean, compact?: boolean, relayTimeout?: number, suggestRelays?: boolean, relayMonitors?: string | string[], monitorPubkeys?: string | string[], monitorMaxAge?: string, strings?: Record<string, string>, bare?: boolean, onsignin?: (account: import('applesauce-accounts').IAccount) => void, onsignout?: () => void }} */
+  let { sigport, theme = 'auto', include, exclude, appName, snapId, hideApps = false, appsLimit, appsMore, manualPairing = false, compact = false, relayTimeout, suggestRelays = false, relayMonitors, monitorPubkeys, monitorMaxAge, strings, bare = false, onsignin, onsignout } = $props();
 
   /** @type {HTMLElement & { sigport?: unknown, strings?: unknown } | undefined} */
   let element = $state();
@@ -29,6 +29,7 @@
   apps-limit={appsLimit}
   apps-more={appsMore}
   manual-pairing={manualPairing ? '' : undefined}
+  compact={compact ? '' : undefined}
   relay-timeout={relayTimeout}
   suggest-relays={suggestRelays ? '' : undefined}
   relay-monitors={Array.isArray(relayMonitors) ? relayMonitors.join(',') : relayMonitors}

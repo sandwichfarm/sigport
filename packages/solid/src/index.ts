@@ -44,6 +44,7 @@ export interface SignInProps {
   readonly appsLimit?: number | 'auto' | 'none';
   readonly appsMore?: string;
   readonly manualPairing?: boolean;
+  readonly compact?: boolean;
   readonly relayTimeout?: number;
   readonly suggestRelays?: boolean;
   readonly relayMonitors?: string | readonly string[];
@@ -73,6 +74,7 @@ function wrapper(tag: 'sigport-signin' | 'sigport-button') {
       element.toggleAttribute('hide-apps', Boolean(props.hideApps));
       element.toggleAttribute('manual-pairing', Boolean(props.manualPairing));
       element.toggleAttribute('suggest-relays', Boolean(props.suggestRelays));
+      element.toggleAttribute('compact', Boolean(props.compact));
     });
     const signIn = (event: Event) => props.onSignIn?.((event as CustomEvent<SignInDetail>).detail.account);
     const signOut = () => props.onSignOut?.();

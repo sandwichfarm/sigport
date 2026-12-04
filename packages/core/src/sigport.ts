@@ -426,7 +426,11 @@ export function createSigport(options: SigportOptions): Sigport {
           const relay = relays.length ? await reachable() : undefined;
           if (signal.aborted) return;
           if (relays.length && !relay) throw new Error('unavailable:relays');
-          const started = await pairing.start({ ...context(), signal, ...(relay ? { relay } : {}) });
+          // Each attempt has its own signal, so the signer of a lost relay is closed before the next code.
+          const attempt = new AbortController();
+          const stop = (): void => attempt.abort();
+          signal.addEventListener('abort', stop, { once: true });
+          const started = await pairing.start({ ...context(), signal: attempt.signal, ...(relay ? { relay } : {}) });
           if (signal.aborted) return;
           set({ pairing: { uri: started.uri, ...(relay ? { relay } : {}), ...(relays.length ? { checks } : {}) } });
           const outcome = await Promise.race([started.account.then((account) => ({ account })), (started.lost ?? new Promise<never>(() => undefined)).then(() => ({ lost: true as const }))]);
@@ -435,6 +439,8 @@ export function createSigport(options: SigportOptions): Sigport {
             await adopt(outcome.account);
             return;
           }
+          attempt.abort();
+          signal.removeEventListener('abort', stop);
           if (relay) mark(relay, { status: 'failed' });
           set({ pairing: { uri: null, checks } });
         }
