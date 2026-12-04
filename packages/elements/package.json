@@ -11,7 +11,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sandwichfarm/sigport.git",
+    "url": "git+https://github.com/sigport/sigport.git",
     "directory": "packages/elements"
   },
   "homepage": "https://sigport.dev/",

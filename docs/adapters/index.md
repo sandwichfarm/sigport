@@ -1,6 +1,6 @@
 # Built-in adapters
 
-Each adapter is a folder in [`packages/core/src/adapters/`](https://github.com/sandwichfarm/sigport/tree/main/packages/core/src/adapters), importable on its own from `@sigport/core/adapters/<id>`.
+Each adapter is a folder in [`packages/core/src/adapters/`](https://github.com/sigport/sigport/tree/main/packages/core/src/adapters), importable on its own from `@sigport/core/adapters/<id>`.
 
 ## extension
 

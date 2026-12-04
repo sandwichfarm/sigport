@@ -20,6 +20,6 @@ npm i @sigport/elements
 ## Links
 
 - Docs: https://sigport.dev/docs/
-- Source: https://github.com/sandwichfarm/sigport
-- Agent skills: `npx skills add sandwichfarm/sigport`
+- Source: https://github.com/sigport/sigport
+- Agent skills: `npx skills add sigport/sigport`
 - For agents: https://sigport.dev/llms.txt

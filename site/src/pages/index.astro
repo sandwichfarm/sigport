@@ -34,13 +34,13 @@ const jsonLd = {
     {
       '@type': 'SoftwareSourceCode',
       name: 'sigport',
-      codeRepository: 'https://github.com/sandwichfarm/sigport',
+      codeRepository: 'https://github.com/sigport/sigport',
       programmingLanguage: 'TypeScript',
       license: 'https://opensource.org/licenses/MIT',
       targetProduct: { '@id': `${url}#software` },
     },
     { '@type': 'WebSite', name: 'sigport', url },
-    { '@type': 'Organization', name: 'sandwichfarm', url: 'https://github.com/sandwichfarm' },
+    { '@type': 'Organization', name: 'sigport', url: 'https://sigport.dev', logo: 'https://sigport.dev/logo.png', sameAs: ['https://github.com/sigport'] },
   ],
 };
 const frameworks = ['HTML', 'React', 'Vue', 'Svelte', 'Solid', 'Angular'];
@@ -139,7 +139,7 @@ const frameworks = ['HTML', 'React', 'Vue', 'Svelte', 'Solid', 'Angular'];
         <ul>
           <li><a href={docs}>Docs</a></li>
           <li><a href={`${docs}adapters/`}>Adapters</a></li>
-          <li><a href="https://github.com/sandwichfarm/sigport">GitHub</a></li>
+          <li><a href="https://github.com/sigport/sigport">GitHub</a></li>
         </ul>
       </nav>
     </header>
@@ -172,7 +172,7 @@ const frameworks = ['HTML', 'React', 'Vue', 'Svelte', 'Solid', 'Angular'];
 
     <footer class="foot">
       <span>Free and open source · MIT</span>
-      <span>For agents: <code>npx skills add sandwichfarm/sigport</code> · <a href={`${base}/llms.txt`}>llms.txt</a></span>
+      <span>For agents: <code>npx skills add sigport/sigport</code> · <a href={`${base}/llms.txt`}>llms.txt</a></span>
     </footer>
 
     <script>
@@ -200,7 +200,7 @@ const frameworks = ['HTML', 'React', 'Vue', 'Svelte', 'Solid', 'Angular'];
             inputSchema: { type: 'object', properties: { framework: { type: 'string', enum: ['html', 'react', 'vue', 'svelte', 'solid', 'angular'] } } },
             async execute({ framework = 'html' }: { framework?: string }) {
               const pkg = framework === 'html' || framework === 'angular' ? '@sigport/elements' : `@sigport/${framework}`;
-              return { content: [{ type: 'text', text: `npm i ${pkg}\nDocs: https://sigport.dev/docs/guide/frameworks\nSkills: npx skills add sandwichfarm/sigport` }] };
+              return { content: [{ type: 'text', text: `npm i ${pkg}\nDocs: https://sigport.dev/docs/guide/frameworks\nSkills: npx skills add sigport/sigport` }] };
             },
           },
         ],

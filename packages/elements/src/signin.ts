@@ -271,7 +271,7 @@ export class SigportSignIn extends LitElement {
 
   private renderFooter(): TemplateResult | typeof nothing {
     if (this.hideFooter) return nothing;
-    return html`<p class="foot">${this.t.footer} <a href="https://github.com/sandwichfarm/sigport" target="_blank" rel="noopener">sigport</a></p>`;
+    return html`<p class="foot">${this.t.footer} <a href="https://github.com/sigport/sigport" target="_blank" rel="noopener">sigport</a></p>`;
   }
 
   private renderTile(row: { id: string; icon?: readonly string[] | undefined; logo?: string | undefined; label: string }): TemplateResult {

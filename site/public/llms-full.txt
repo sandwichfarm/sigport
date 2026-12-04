@@ -22,8 +22,8 @@
 
 ## Agent skills
 
-- Install with `npx skills add sandwichfarm/sigport`: sigport-implement, sigport-create-adapter, sigport-headless-ui, sigport-customize-components
-- [Source](https://github.com/sandwichfarm/sigport)
+- Install with `npx skills add sigport/sigport`: sigport-implement, sigport-create-adapter, sigport-headless-ui, sigport-customize-components
+- [Source](https://github.com/sigport/sigport)
 
 ## Quick start
 
@@ -560,7 +560,7 @@ Source: https://sigport.dev/docs/guide/skills
 sigport comes with skills for coding agents (Claude Code, Cursor, Codex and others), in the [skills.sh](https://skills.sh) format. Install them into a project:
 
 ```sh
-npx skills add sandwichfarm/sigport
+npx skills add sigport/sigport
 ```
 
 | Skill | Teaches the agent to |
@@ -570,7 +570,7 @@ npx skills add sandwichfarm/sigport
 | `sigport-headless-ui` | Build a custom UI on the headless store |
 | `sigport-customize-components` | Restyle, reword, extend or subclass the built-in components |
 
-The skills live in [`skills/`](https://github.com/sandwichfarm/sigport/tree/main/skills) in the repository.
+The skills live in [`skills/`](https://github.com/sigport/sigport/tree/main/skills) in the repository.
 
 
 ---
@@ -617,7 +617,7 @@ Source: https://sigport.dev/docs/adapters/index
 
 # Built-in adapters
 
-Each adapter is a folder in [`packages/core/src/adapters/`](https://github.com/sandwichfarm/sigport/tree/main/packages/core/src/adapters), importable on its own from `@sigport/core/adapters/<id>`.
+Each adapter is a folder in [`packages/core/src/adapters/`](https://github.com/sigport/sigport/tree/main/packages/core/src/adapters), importable on its own from `@sigport/core/adapters/<id>`.
 
 ## extension
 

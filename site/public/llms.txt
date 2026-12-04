@@ -22,8 +22,8 @@
 
 ## Agent skills
 
-- Install with `npx skills add sandwichfarm/sigport`: sigport-implement, sigport-create-adapter, sigport-headless-ui, sigport-customize-components
-- [Source](https://github.com/sandwichfarm/sigport)
+- Install with `npx skills add sigport/sigport`: sigport-implement, sigport-create-adapter, sigport-headless-ui, sigport-customize-components
+- [Source](https://github.com/sigport/sigport)
 
 ## Quick start
 

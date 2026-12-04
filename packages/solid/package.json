@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
-  "repository": { "type": "git", "url": "git+https://github.com/sandwichfarm/sigport.git", "directory": "packages/solid" },
+  "repository": { "type": "git", "url": "git+https://github.com/sigport/sigport.git", "directory": "packages/solid" },
   "homepage": "https://sigport.dev/",
   "keywords": ["nostr", "solid", "solidjs", "login", "nip-07", "nip-46", "passkey"],
   "files": ["dist"],

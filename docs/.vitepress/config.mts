@@ -54,9 +54,9 @@ export default defineConfig({
         ],
       },
     ],
-    socialLinks: [{ icon: 'github', link: 'https://github.com/sandwichfarm/sigport' }],
+    socialLinks: [{ icon: 'github', link: 'https://github.com/sigport/sigport' }],
     search: { provider: 'local' },
-    editLink: { pattern: 'https://github.com/sandwichfarm/sigport/edit/main/docs/:path' },
+    editLink: { pattern: 'https://github.com/sigport/sigport/edit/main/docs/:path' },
     footer: { message: 'MIT licensed.', copyright: 'sigport' },
   },
 });
