@@ -56,8 +56,8 @@ describe('wallet signers at their edges (kernl parity)', () => {
   it('asks a Snap with JSON only: no params key when a method takes none', async () => {
     const sent: unknown[] = [];
     const wallet = { request: async (args: unknown) => (sent.push(args), 'ab'.repeat(32)) };
-    await new SnapSigner('npm:@sigport/nostr-snap', async () => wallet).getPublicKey();
-    expect(sent).toEqual([{ method: 'wallet_invokeSnap', params: { snapId: 'npm:@sigport/nostr-snap', request: { method: 'getPublicKey' } } }]);
+    await new SnapSigner('npm:@sigport/snap', async () => wallet).getPublicKey();
+    expect(sent).toEqual([{ method: 'wallet_invokeSnap', params: { snapId: 'npm:@sigport/snap', request: { method: 'getPublicKey' } } }]);
     expect('params' in (sent[0] as { params: { request: object } }).params.request).toBe(false);
   });
 });

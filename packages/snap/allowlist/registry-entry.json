@@ -1,5 +1,5 @@
 {
-  "id": "npm:@sigport/nostr-snap",
+  "id": "npm:@sigport/snap",
   "metadata": {
     "name": "sigport Nostr Signer",
     "author": {
@@ -16,14 +16,14 @@
     },
     "sourceCode": "https://github.com/sigport/sigport/tree/main/packages/snap",
     "screenshots": [
-      "./images/@sigport/nostr-snap/1.png",
-      "./images/@sigport/nostr-snap/2.png",
-      "./images/@sigport/nostr-snap/3.png"
+      "./images/@sigport/snap/1.png",
+      "./images/@sigport/snap/2.png",
+      "./images/@sigport/snap/3.png"
     ]
   },
   "versions": {
     "0.1.0": {
-      "checksum": "mLZ/807pJTIWgk45Vfp1nKEM40h+uAaRNlyTVztXSDo="
+      "checksum": "Kgu8VMC4NjKJO8iuzMg7C+d3YJxGC2H3BbY6DXtZnu0="
     }
   }
 }

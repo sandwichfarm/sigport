@@ -1,5 +1,5 @@
 diff --git a/src/registry.json b/src/registry.json
-index 887ae4d..65ca129 100644
+index 887ae4d..9800a29 100644
 --- a/src/registry.json
 +++ b/src/registry.json
 @@ -5867,6 +5867,35 @@
@@ -7,8 +7,8 @@ index 887ae4d..65ca129 100644
          }
        }
 +    },
-+    "npm:@sigport/nostr-snap": {
-+      "id": "npm:@sigport/nostr-snap",
++    "npm:@sigport/snap": {
++      "id": "npm:@sigport/snap",
 +      "metadata": {
 +        "name": "sigport Nostr Signer",
 +        "author": {
@@ -25,14 +25,14 @@ index 887ae4d..65ca129 100644
 +        },
 +        "sourceCode": "https://github.com/sigport/sigport/tree/main/packages/snap",
 +        "screenshots": [
-+          "./images/@sigport/nostr-snap/1.png",
-+          "./images/@sigport/nostr-snap/2.png",
-+          "./images/@sigport/nostr-snap/3.png"
++          "./images/@sigport/snap/1.png",
++          "./images/@sigport/snap/2.png",
++          "./images/@sigport/snap/3.png"
 +        ]
 +      },
 +      "versions": {
 +        "0.1.0": {
-+          "checksum": "mLZ/807pJTIWgk45Vfp1nKEM40h+uAaRNlyTVztXSDo="
++          "checksum": "Kgu8VMC4NjKJO8iuzMg7C+d3YJxGC2H3BbY6DXtZnu0="
 +        }
 +      }
      }

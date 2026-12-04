@@ -184,7 +184,7 @@ graph TD
 | [`@sigport/vue`](packages/vue) | `<SignIn>`, `<SignInButton>`, `useSigport`, `provideSigport` |
 | [`@sigport/svelte`](packages/svelte) | `<SignIn>`, `<SignInButton>`, `sigportStore` |
 | [`@sigport/solid`](packages/solid) | `SignIn`, `SignInButton`, `useSigport`, `SigportContext` |
-| [`@sigport/nostr-snap`](packages/snap) | A MetaMask Snap that holds a Nostr key (NIP-06 path), for the `metamask` adapter. Runs in MetaMask Flask until MetaMask allowlists it |
+| [`@sigport/snap`](packages/snap) | A MetaMask Snap that holds a Nostr key (NIP-06 path), for the `metamask` adapter. Runs in MetaMask Flask until MetaMask allowlists it |
 
 ## Agent skills
 

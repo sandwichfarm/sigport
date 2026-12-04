@@ -70,7 +70,7 @@ export function discoverMetaMask(scope: Eip6963Scope = globalThis, waitMs = 300)
  *
  * @example
  * ```ts
- * const signer = new SnapSigner('npm:@sigport/nostr-snap');
+ * const signer = new SnapSigner('npm:@sigport/snap');
  * await signer.install();
  * const pubkey = await signer.getPublicKey();
  * ```
@@ -85,7 +85,7 @@ export class SnapSigner implements ISigner {
   readonly nip44: NonNullable<ISigner['nip44']>;
 
   /**
-   * @param snapId - The Snap that holds the key, such as `npm:@sigport/nostr-snap`.
+   * @param snapId - The Snap that holds the key, such as `npm:@sigport/snap`.
    * @param resolve - Finds MetaMask; EIP-6963 discovery by default.
    */
   constructor(
@@ -162,7 +162,7 @@ export interface SnapAccountData {
  *
  * @example
  * ```ts
- * const identity = await SnapAccount.connect('npm:@sigport/nostr-snap');
+ * const identity = await SnapAccount.connect('npm:@sigport/snap');
  * accounts.addAccount(identity);
  * ```
  */

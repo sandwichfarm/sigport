@@ -81,7 +81,7 @@ Options go to the adapter's factory, or to `all()` under the adapter's id:
 
 ```ts
 all({
-  metamask: { snapId: 'npm:@sigport/nostr-snap' },
+  metamask: { snapId: 'npm:@sigport/snap' },
   remote: { relays: ['wss://relay.nsec.app'] },
   passkey: { rpName: 'My app' },
   local: { minPassword: 16 },

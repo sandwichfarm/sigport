@@ -30,7 +30,7 @@ window.connect = async () => {
 };
 
 window.sign = async () => {
-  const event = await account!.signer.signEvent({ kind: 1, created_at: Math.floor(Date.now() / 1000), tags: [['t', 'sigport']], content: 'Signed in MetaMask Flask through @sigport/nostr-snap' });
+  const event = await account!.signer.signEvent({ kind: 1, created_at: Math.floor(Date.now() / 1000), tags: [['t', 'sigport']], content: 'Signed in MetaMask Flask through @sigport/snap' });
   log(`signed: ${JSON.stringify(event)}`);
   return event;
 };
