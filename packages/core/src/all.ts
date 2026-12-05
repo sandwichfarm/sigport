@@ -5,7 +5,7 @@ import { local, type LocalOptions } from './adapters/local/index.js';
 import { metamask, type MetaMaskOptions } from './adapters/metamask/index.js';
 import { onekey } from './adapters/onekey/index.js';
 import { passkey, type PasskeyOptions } from './adapters/passkey/index.js';
-import { readonly } from './adapters/readonly/index.js';
+import { readonly, type ReadonlyOptions } from './adapters/readonly/index.js';
 import { remote, type RemoteOptions } from './adapters/remote/index.js';
 
 export { extension, guest, local, metamask, onekey, passkey, readonly, remote };
@@ -28,6 +28,7 @@ export interface AllOptions {
   readonly metamask?: MetaMaskOptions;
   readonly passkey?: PasskeyOptions;
   readonly local?: LocalOptions;
+  readonly readonly?: ReadonlyOptions;
   readonly guest?: GuestOptions;
 }
 
@@ -47,7 +48,7 @@ export function all(options: AllOptions = {}): Adapter[] {
     onekey: () => onekey(),
     passkey: () => passkey(options.passkey),
     local: () => local(options.local),
-    readonly: () => readonly(),
+    readonly: () => readonly(options.readonly),
     guest: () => guest(options.guest),
   };
   return BUILT_IN_IDS.filter((id) => (!options.include || options.include.includes(id)) && !options.exclude?.includes(id)).map((id) => make[id]());
