@@ -110,6 +110,17 @@ describe('a session', () => {
     expect(hosted.getState().active?.metadata).toEqual({ relays: ['wss://h.example'] });
   });
 
+  it('keeps those relays when the account is remembered', async () => {
+    const nprofile = 'nprofile1qy8hwumn8ghj7u3wv4uxzmtsd3jsqgpm7rrrljungc6q0tuh5hj7ue863q73qlheu4vywtzwhx42a7j9n54dxmpg';
+    const storage = new MemoryStorage();
+    const first = createSigport({ adapters: [readonly()], storage, scope: {} as PageScope });
+    await first.choose('readonly');
+    await first.run('continue', { person: nprofile });
+    first.destroy();
+    const again = createSigport({ adapters: [readonly()], storage, scope: {} as PageScope });
+    expect(again.getState().accounts[0]?.metadata).toEqual({ relays: ['wss://r.example'] });
+  });
+
   it('works with a hand-written adapter', async () => {
     const key = new PrivateKeySigner();
     const { PrivateKeyAccount } = await import('applesauce-accounts/accounts');
