@@ -1,5 +1,8 @@
 // Frame-by-frame checks of the panel's transitions in a real browser. A jump, a late snap,
 // an app list that changes length mid-slide, or a scroll fails these. See harness.ts.
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { click, expectSmooth, frames, mount, natural, open, start, type Harness } from './harness.js';
@@ -35,15 +38,17 @@ describe('sliding to an adapter and back', () => {
       const list = await natural(page);
 
       const going = await frames(page, REMOTE);
-      // The card starts at the list's height, and the app list has its final length from the first frame.
-      expect(going[1]!.height).toBeCloseTo(list.card, 0);
+      // The card starts at the list's height (give or take one frame of movement: a browser may paint the
+      // first frame already under way), and the app list has its final length from the first frame.
+      const span = Math.abs(going.at(-1)!.height - list.card);
+      expect(Math.abs(going[1]!.height - list.card)).toBeLessThanOrEqual(Math.max(2, span * 0.12));
       expectSmooth(going, { label: 'in:' });
       expect(going.at(-1)!.away).toBe('list');
       await settled(page);
 
       const back = await frames(page, BACK);
       expectSmooth(back, { label: 'out:' });
-      expect(back.at(-1)!.height).toBeCloseTo(list.card, 0);
+      expect(back.at(-1)!.height).toBe(list.card);
       expect(back.at(-1)!.away).toBe('detail');
       await settled(page);
       await page.close();
@@ -84,7 +89,7 @@ describe('sliding to an adapter and back', () => {
     for (let index = 1; index < run.length; index += 1) expect(Math.abs(run[index]!.x - run[index - 1]!.x)).toBeLessThan(120);
     expectSmooth(run.slice(run.findIndex((frame) => frame.t >= 320)), { label: 'turned back:' });
     expect(run.at(-1)!.x).toBe(0);
-    expect(run.at(-1)!.height).toBeCloseTo(list.card, 0);
+    expect(run.at(-1)!.height).toBe(list.card);
     expect(run.at(-1)!.away).toBe('detail');
     await page.close();
   });
@@ -101,7 +106,38 @@ describe('sliding to an adapter and back', () => {
   });
 });
 
+describe('a pairing code that arrives after the slide', () => {
+  for (const [label, attributes, height] of [
+    ['normal', {}, 1100],
+    ['normal, a tight window', {}, 1000],
+    ['compact', { compact: '' }, 1000],
+    ['compact, a tight window', { compact: '' }, 900],
+  ] as const) {
+    it(`holds the card still when the code arrives late: ${label}`, async () => {
+      const page = await open(harness, { width: 900, height });
+      await mount(page, { attributes, style: SLOW, delays: { probe: 300, pairing: 1300 } });
+      const run = await frames(page, REMOTE, 2400);
+      expectSmooth(run, { label: `${label}:` });
+      // The slide is done by 1100ms; the code arrives at about 1600ms. Nothing moves when it does.
+      const settled = run.find((frame) => frame.t >= 1100)!;
+      expect(run.at(-1)!.height).toBe(settled.height);
+      expect(run.at(-1)!.apps).toBe(settled.apps);
+      expect(await page.evaluate(() => Boolean(document.querySelector('sigport-signin')!.shadowRoot!.querySelector('.qr-code')))).toBe(true);
+      await page.close();
+    });
+  }
+});
+
 describe('height changes in place', () => {
+  it('follows a change of width at once, without trailing behind the window', async () => {
+    const page = await open(harness);
+    await mount(page, { style: SLOW });
+    const run = await frames(page, `host.style.width = '18rem'`, 500);
+    expect(run.at(-1)!.height).toBeGreaterThan(run[0]!.height);
+    expect(run.every((frame) => frame.running === 0)).toBe(true);
+    await page.close();
+  });
+
   it('animates the card when Show more lists the rest of the apps', async () => {
     const page = await open(harness, { width: 900, height: 640 });
     await mount(page, { style: SLOW });
@@ -222,6 +258,27 @@ describe('motion is configurable', () => {
     await page.close();
   });
 
+  it('the animators in the docs work as written', async () => {
+    const docs = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../docs/guide/customize.md'), 'utf8');
+    // Every `slide: …` animator in the Motion section, run as the docs give it.
+    const snippets = [...docs.matchAll(/^\s+slide: (.+),$/gm)].map((match) => match[1]!);
+    expect(snippets.length).toBeGreaterThanOrEqual(2);
+    for (const snippet of snippets) {
+      const page = await open(harness);
+      await mount(page, { style: SLOW });
+      await page.evaluate((snippet) => {
+        const panel = document.querySelector('sigport-signin') as HTMLElement & { animations: unknown };
+        const builtInAnimations = (globalThis as unknown as { builtInAnimations: unknown }).builtInAnimations;
+        panel.animations = { slide: new Function('builtInAnimations', `return ${snippet}`)(builtInAnimations) };
+      }, snippet);
+      const run = await frames(page, REMOTE);
+      expect(run.some((frame) => frame.running > 0), snippet).toBe(true);
+      expectSmooth(run, { label: snippet });
+      expect(run.at(-1)!.away).toBe('list');
+      await page.close();
+    }
+  });
+
   it('animations: { kind: false } turns one kind off and leaves the others', async () => {
     const page = await open(harness);
     await mount(page, { style: SLOW });
@@ -284,6 +341,11 @@ describe('<sigport-button>', () => {
     expect(closing.open).toBe(false);
     // Closed, the panel went back to the list at once: nothing to see slide.
     expect(closing.deep).toBe(false);
+
+    // Open again: the panel was hidden while closed, and must not grow from nothing.
+    const again = await frames(page, `outer.open()`, 700);
+    expect(again[1]!.height).toBeGreaterThan(200);
+    expect(again[1]!.height).toBe(again.at(-1)!.height);
     await page.close();
   });
 });

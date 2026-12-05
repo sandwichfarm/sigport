@@ -230,6 +230,8 @@ export class SigportSignIn extends LitElement {
   /** Bumped by every height change, so only the last one unpins the viewport. */
   private heightRun = 0;
   private heightBusy = false;
+  /** The width the panes were last measured at. */
+  private paneWidth: number | undefined;
   private resizer: ResizeObserver | undefined;
   /** A pane's content to fade in after the next render. */
   private pendingSwap: { pane: 'list' | 'detail'; direction: 'forward' | 'back' } | undefined;
@@ -402,9 +404,22 @@ export class SigportSignIn extends LitElement {
     const pane = this.destination();
     if (!viewport || !pane) return;
     const to = pane.offsetHeight;
-    if (this.targetHeight === undefined) {
-      // The first measure is where the card starts: nothing to animate.
+    const width = pane.offsetWidth;
+    if (!to || !width) {
+      // Hidden (a closed dialog, display: none): nothing on screen to animate from. The next real measure starts afresh.
+      this.targetHeight = undefined;
+      return;
+    }
+    if (!this.targetHeight || width !== this.paneWidth) {
+      // The first measure is where the card starts, and a new width (the window resized) reflows the
+      // content: follow at once rather than trail behind the window.
+      this.paneWidth = width;
       this.targetHeight = to;
+      this.heightRun += 1;
+      this.heightBusy = false;
+      for (const animation of viewport.getAnimations?.() ?? []) animation.cancel();
+      if (this.settled) this.unpin();
+      else viewport.style.height = `${to}px`;
       return;
     }
     if (to === this.targetHeight) return;
@@ -532,7 +547,8 @@ export class SigportSignIn extends LitElement {
     this.settled = true;
     void this.updateComplete.then(() => {
       if (generation !== this.generation) return;
-      this.targetHeight = this.destination()?.offsetHeight ?? this.targetHeight;
+      // Hidden (it settled in a closed dialog), there is no height yet: the next real measure starts afresh.
+      this.targetHeight = this.destination()?.offsetHeight || undefined;
       // Move focus into the pane that arrived, for keyboard and screen reader users, without scrolling the page.
       const pane = this.find(deep ? '.pane.detail' : '.pane.list');
       pane?.querySelector<HTMLElement>(deep ? '.back' : 'h2')?.focus?.({ preventScroll: true });
@@ -712,9 +728,12 @@ export class SigportSignIn extends LitElement {
       ? html`<button type="button" class="btn quiet small" part="button" @click=${() => sigport.openRelays()}>${t.changeRelays}</button>`
       : nothing;
     if (pairing && !pairing.uri) {
-      // Checking relays, then making the code: hold its place so nothing jumps when it arrives.
+      // Checking relays, then making the code: hold its place so nothing moves when it arrives. The slot
+      // stands in for the code, and the rows under the code are drawn but hidden, so the figure already
+      // has the height it will have (the app list is fitted to the window with it).
+      const relayed = Boolean(view.pairing!.relays?.length);
       return html`<figure class="qr" part="qr">
-        <div class="qr-slot" aria-hidden=${pairing.checks?.length ? 'false' : 'true'}>
+        <div class="qr-slot">
           ${pairing.checks?.length
             ? html`<ul class="checks">
                 ${pairing.checks.map(
@@ -722,8 +741,13 @@ export class SigportSignIn extends LitElement {
                 )}
               </ul>`
             : nothing}
+          <p class="status" role="status"><span class="dot" aria-hidden="true"></span>${pairing.checks?.length ? t.finding : t.making}</p>
         </div>
-        <p class="status" role="status"><span class="dot" aria-hidden="true"></span>${pairing.checks?.length ? t.finding : t.making}</p>
+        ${relayed
+          ? html`<p class="relay-line reserve" aria-hidden="true"><span class="dot ok"></span>${t.via} <code>${shortRelay(pairing.checks?.[0]?.url ?? view.pairing!.relays![0]!)}</code><span class="chip">${t.change}</span>${this.compact ? html`<span class="chip copy">${icon(PATHS.copy, 14)}</span>` : nothing}</p>`
+          : nothing}
+        ${this.compact && relayed ? nothing : html`<div class="actions reserve" aria-hidden="true"><span class="btn">${icon(PATHS.copy, 16)} ${t.copy}</span></div>`}
+        <p class="status reserve ${this.compact ? 'quiet' : ''}" aria-hidden="true"><span class="dot"></span>${t.waiting}</p>
       </figure>`;
     }
     if (!pairing?.uri) {

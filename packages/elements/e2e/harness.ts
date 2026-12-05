@@ -5,7 +5,7 @@ import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, type Browser, type Page } from 'playwright';
+import { chromium, firefox, webkit, type Browser, type Page } from 'playwright';
 import { build } from 'tsup';
 import { expect } from 'vitest';
 
@@ -43,7 +43,8 @@ export async function start(): Promise<Harness> {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
   const port = typeof address === 'object' && address ? address.port : 0;
-  const browser = await chromium.launch();
+  // Chromium by default; BROWSER=firefox or BROWSER=webkit to run the same checks there.
+  const browser = await ({ chromium, firefox, webkit }[process.env.BROWSER ?? 'chromium'] ?? chromium).launch();
   return {
     browser,
     url: `http://127.0.0.1:${port}/`,
@@ -60,6 +61,8 @@ export interface MountOptions {
   readonly attributes?: Record<string, string>;
   /** Inline style on the element: tokens such as `--sigport-duration: 900ms`. */
   readonly style?: string;
+  /** How long the fake relay check and pairing take, in ms. */
+  readonly delays?: { readonly probe?: number; readonly pairing?: number };
 }
 
 export async function open(harness: Harness, viewport = { width: 900, height: 900 }, media?: Parameters<Page['emulateMedia']>[0]): Promise<Page> {
@@ -111,7 +114,8 @@ export async function frames(page: Page, action: string, ms = 1400): Promise<Fra
           const x = transform === 'none' ? 0 : Number(transform.split(',')[4]);
           return {
             t: Math.round(t),
-            height: Math.round(card.getBoundingClientRect().height * 10) / 10,
+            // Layout height: a transform on the way in (the dialog's scale) is not a change of height.
+            height: (card as HTMLElement).offsetHeight,
             apps: root.querySelectorAll('.pane.detail ul.apps > li:not(.toggle)').length,
             x: Math.round(x * 10) / 10,
             running: [...root.getAnimations(), ...(outer === panel ? [] : outer.shadowRoot!.getAnimations().filter((a) => (a.effect as KeyframeEffect).target?.tagName === 'DIALOG'))].filter(finite).length,
@@ -152,7 +156,10 @@ export function expectSmooth(list: readonly Frame[], { step = 0.3, label = '' } 
     const before = list[index - 1]!;
     const frame = list[index]!;
     const delta = frame.height - before.height;
-    if (Math.abs(delta) > Math.max(3, total * step)) jumps.push(`${label} height jumped ${before.height} → ${frame.height} at ${frame.t}ms`);
+    // A snap happens within one frame. A busy machine can drop frames, and an animation then moves further
+    // between two samples: allow for the time that passed, so only a real jump fails.
+    const frames = Math.max(1, (frame.t - before.t) / 17);
+    if (Math.abs(delta) > Math.max(3, total * step * frames)) jumps.push(`${label} height jumped ${before.height} → ${frame.height} at ${frame.t}ms (${frame.t - before.t}ms frame)`);
     if (Math.abs(delta) > 1) {
       const sign = Math.sign(delta);
       if (direction && sign !== direction) jumps.push(`${label} height turned back ${before.height} → ${frame.height} at ${frame.t}ms`);
@@ -178,8 +185,7 @@ export async function natural(page: Page): Promise<{ card: number; pinned: strin
     const root = panel.shadowRoot!;
     const viewport = root.querySelector<HTMLElement>('.viewport')!;
     const pinned = viewport.style.height;
-    const card = root.querySelector('.card')!.getBoundingClientRect().height;
-    return { card: Math.round(card * 10) / 10, pinned };
+    return { card: root.querySelector<HTMLElement>('.card')!.offsetHeight, pinned };
   });
 }
 

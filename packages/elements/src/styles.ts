@@ -264,7 +264,8 @@ export const styles = css`
   .note.opened a { color: var(--sigport-ink); }
   .actions.center { justify-content: center; }
   .btn.small { min-height: 36px; font-size: 13px; }
-  .qr-slot { display: grid; place-items: center; }
+  .qr-slot { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 12px; min-height: 0; overflow: hidden; }
+  .reserve { visibility: hidden; }
   .checks { list-style: none; margin: 0; padding: 0 12px; display: grid; gap: 8px; width: 100%; }
   .checks li { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--sigport-muted); }
   .checks code { flex: 1; font: 500 12px var(--sigport-mono); color: var(--sigport-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

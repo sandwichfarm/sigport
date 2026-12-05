@@ -48,20 +48,28 @@ Every animation can be turned off, retimed or replaced.
 sigport-signin { --sigport-duration: 500ms; --sigport-swap-duration: 120ms; --sigport-slide-ease: cubic-bezier(0.3, 0, 0, 1); }
 ```
 
-**Your own animation.** Set `animations` to replace a kind with a function, or to turn one off with `false`. A function gets the element to animate and what it needs: for `resize`, the height before and after; for `slide`, the two panes and the track's start and end transforms; and the token timing. When it is called, the panel is already in its end state, so the function only animates *from* somewhere. Return the `Animation` (or a promise). The panel waits for it before it hides the pane that left and moves focus.
+**Your own animation.** Set `animations` to replace a kind with a function, or to turn one off with `false`. A function gets the element to animate and what it needs: for `resize`, the height before and after; for `slide`, the two panes and the track's start and end transforms; and the token timing. When it is called, the panel is already in its end state (for a slide, the track has moved and the pane that leaves is out of view), so the function only animates *from* somewhere. Return the `Animation` (or a promise). The panel waits for it before it hides the pane that left and moves focus.
 
 ```js
 panel.animations = {
-  // A cross-fade in place of the slide.
-  slide: ({ panes, duration }) => [
-    panes.from.animate([{ opacity: 1 }, { opacity: 0 }], { duration }),
-    panes.to.animate([{ opacity: 0 }, { opacity: 1 }], { duration }),
-  ],
+  // No slide: the arriving pane fades in where it is.
+  slide: ({ panes, duration }) => panes.to.animate([{ opacity: 0 }, { opacity: 1 }], { duration }),
   swap: false, // swap the content without a fade
 };
 ```
 
-The kinds are `slide`, `resize` (with `cause: 'slide'` or `'content'`), `swap` and `dialog`. `builtInAnimations` from `@sigport/elements` holds the defaults, so you can wrap them.
+`builtInAnimations` from `@sigport/elements` holds the defaults, so you can add to them instead:
+
+```js
+import { builtInAnimations } from '@sigport/elements';
+
+panel.animations = {
+  // The slide, with the arriving pane fading in as it comes.
+  slide: (context) => [builtInAnimations.slide(context), context.panes.to.animate([{ opacity: 0 }, { opacity: 1 }], { duration: context.duration })],
+};
+```
+
+The kinds are `slide`, `resize` (with `cause: 'slide'` or `'content'`), `swap` and `dialog`.
 
 Without JavaScript access to the element, use the `sigport-transition` event instead. It fires before each animation, bubbles out of the shadow root, and carries the same details. `preventDefault()` skips the built-in animation, and `event.detail.waitUntil(promise)` makes the panel wait for yours:
 

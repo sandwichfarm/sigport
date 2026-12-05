@@ -150,7 +150,7 @@ export function runTransition(
     if (able) {
       try {
         const result = animator(full);
-        if (result) for (const item of Array.isArray(result) ? result : [result]) waits.push('finished' in item ? item.finished : item);
+        if (result) for (const item of Array.isArray(result) ? result : [result]) if (item) waits.push('finished' in item ? item.finished : item);
       } catch (error) {
         // A broken animator must not leave the panel half way.
         console.error(error);
