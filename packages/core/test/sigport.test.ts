@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { all } from '../src/all.js';
 import { extension, hasSigningExtension } from '../src/adapters/extension/index.js';
 import { guest } from '../src/adapters/guest/index.js';
-import { locatePerson, readonly } from '../src/adapters/readonly/index.js';
+import { locatePerson, locateProfile, readonly } from '../src/adapters/readonly/index.js';
 import { createSigport } from '../src/sigport.js';
 import { defineAdapter } from '../src/define.js';
 import type { PageScope } from '../src/types.js';
@@ -81,6 +81,46 @@ describe('a session', () => {
     expect(sigport.getState().screen).toEqual({ name: 'list' });
   });
 
+  it('uses the host lookup when given one', async () => {
+    const asked: string[] = [];
+    const locate = async (input: string) => {
+      asked.push(input);
+      if (input !== 'alice') throw new Error('invalid:person');
+      return 'cd'.repeat(32);
+    };
+    const sigport = createSigport({ adapters: [readonly({ locate })], storage: null, scope: {} as PageScope });
+    await sigport.choose('readonly');
+    await sigport.run('continue', { person: 'bob' });
+    expect(sigport.getState().error).toMatch(/not an identity/);
+    await sigport.run('continue', { person: 'alice' });
+    expect(sigport.getState().active?.pubkey).toBe('cd'.repeat(32));
+    expect(asked).toEqual(['bob', 'alice']);
+  });
+
+  it('remembers the relays a person was found with', async () => {
+    const nprofile = 'nprofile1qy8hwumn8ghj7u3wv4uxzmtsd3jsqgpm7rrrljungc6q0tuh5hj7ue863q73qlheu4vywtzwhx42a7j9n54dxmpg';
+    const sigport = createSigport({ adapters: [readonly()], storage: null, scope: {} as PageScope });
+    await sigport.choose('readonly');
+    await sigport.run('continue', { person: nprofile });
+    expect(sigport.getState().active?.metadata).toEqual({ relays: ['wss://r.example'] });
+    const hosted = createSigport({ adapters: [readonly({ locate: async () => ({ pubkey: 'EF'.repeat(32), relays: ['wss://h.example'] }) })], storage: null, scope: {} as PageScope });
+    await hosted.choose('readonly');
+    await hosted.run('continue', { person: 'anyone' });
+    expect(hosted.getState().active?.pubkey).toBe('ef'.repeat(32));
+    expect(hosted.getState().active?.metadata).toEqual({ relays: ['wss://h.example'] });
+  });
+
+  it('keeps those relays when the account is remembered', async () => {
+    const nprofile = 'nprofile1qy8hwumn8ghj7u3wv4uxzmtsd3jsqgpm7rrrljungc6q0tuh5hj7ue863q73qlheu4vywtzwhx42a7j9n54dxmpg';
+    const storage = new MemoryStorage();
+    const first = createSigport({ adapters: [readonly()], storage, scope: {} as PageScope });
+    await first.choose('readonly');
+    await first.run('continue', { person: nprofile });
+    first.destroy();
+    const again = createSigport({ adapters: [readonly()], storage, scope: {} as PageScope });
+    expect(again.getState().accounts[0]?.metadata).toEqual({ relays: ['wss://r.example'] });
+  });
+
   it('works with a hand-written adapter', async () => {
     const key = new PrivateKeySigner();
     const { PrivateKeyAccount } = await import('applesauce-accounts/accounts');
@@ -107,5 +147,19 @@ describe('the page', () => {
     const fetcher = (async () => ({ json: async () => ({ names: { alice: hex } }) })) as unknown as typeof fetch;
     expect(await locatePerson('alice@example.com', fetcher)).toBe(hex);
     await expect(locatePerson('nobody', fetcher)).rejects.toThrow('invalid:person');
+  });
+
+  it('reads bech32 in either case and keeps the relays', async () => {
+    const hex = '3bf0c63fcb93463407af97a5e5ee64fa883d107ef9e558472c4eb9aaaefa459d';
+    const npub = 'npub180cvv07tjdrrgpa0j7j7tmnyl2yr6yr7l8j4s3evf6u64th6gkwsyjh6w6';
+    const nprofile = 'nprofile1qy8hwumn8ghj7u3wv4uxzmtsd3jsqgpm7rrrljungc6q0tuh5hj7ue863q73qlheu4vywtzwhx42a7j9n54dxmpg';
+    expect(await locatePerson(npub.toUpperCase())).toBe(hex);
+    expect(await locatePerson(`NOSTR:${npub.toUpperCase()}`)).toBe(hex);
+    expect(await locatePerson(nprofile.toUpperCase())).toBe(hex);
+    await expect(locatePerson('npub180CVV07tjdrrgpa0j7j7tmnyl2yr6yr7l8j4s3evf6u64th6gkwsyjh6w6')).rejects.toThrow('invalid:person');
+    expect(await locateProfile(nprofile)).toEqual({ pubkey: hex, relays: ['wss://r.example'] });
+    expect(await locateProfile(npub)).toEqual({ pubkey: hex, relays: [] });
+    const fetcher = (async () => ({ json: async () => ({ names: { alice: hex }, relays: { [hex]: ['wss://a.example', 7] } }) })) as unknown as typeof fetch;
+    expect(await locateProfile('alice@example.com', fetcher)).toEqual({ pubkey: hex, relays: ['wss://a.example'] });
   });
 });
