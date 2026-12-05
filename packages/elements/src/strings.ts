@@ -52,6 +52,8 @@ export const DEFAULT_STRINGS = {
   copied: 'Copied',
   copyFailed: 'This browser would not copy. Scan the code instead.',
   orPaste: 'or paste a code',
+  /** Between the paste field and the pairing code, under `paste-first`. */
+  orPair: 'or pair from the signer',
   apps: 'Apps',
   extensionsTitle: 'Browser extensions',
   extensionsLede: 'An extension keeps your key in this browser and signs when a site asks. Pick one to sign in, or get one.',

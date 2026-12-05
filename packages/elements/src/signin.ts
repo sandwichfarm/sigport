@@ -34,6 +34,38 @@ export const appsLimitConverter = {
   toAttribute: (value: AppsLimit | undefined) => (value === undefined ? null : String(value)),
 };
 
+/** `hide-apps`: every adapter's apps (`true`, or the bare attribute), or only these adapters' (a comma-separated list of ids). */
+export type HideApps = boolean | string | readonly string[];
+export const hideAppsConverter = {
+  fromAttribute: (value: string | null): HideApps => {
+    if (value === null) return false;
+    const text = value.trim();
+    if (text === '' || text.toLowerCase() === 'true' || text.toLowerCase() === 'hide-apps') return true;
+    if (text.toLowerCase() === 'false') return false;
+    return text.split(',').map((id) => id.trim()).filter(Boolean);
+  },
+  toAttribute: (value: HideApps) => (value === true ? '' : value === false ? null : typeof value === 'string' ? value : value.join(',')),
+};
+
+/**
+ * Whether `hide-apps` hides this adapter's apps.
+ *
+ * @example
+ * ```ts
+ * appsHidden('extension', 'extension'); // true
+ * appsHidden(true, 'remote'); // true
+ * ```
+ */
+export function appsHidden(setting: HideApps | undefined, adapterId: string): boolean {
+  if (setting === true) return true;
+  if (!setting) return false;
+  const ids = typeof setting === 'string' ? setting.split(',').map((id) => id.trim()) : setting;
+  return ids.includes(adapterId);
+}
+
+/** `sides`: which rows get the square on their right. */
+export type Sides = 'all' | 'disabled' | 'none';
+
 /** Detail of the `sigport-signin` event. */
 export interface SignInDetail {
   readonly account: IAccount;
@@ -50,6 +82,9 @@ export interface SignInDetail {
  * @fires sigport-signout - After a sign-out.
  * @csspart card - The outer card.
  * @csspart row - Every row button.
+ * @csspart tile - Every row's icon tile. An adapter's row also has `tile-<id>`, such as `tile-extension`.
+ * @csspart side - The square on the right of a row.
+ * @slot account-<pubkey> - A remembered or signed-in account's name, in place of the one sigport knows.
  * @example
  * ```html
  * <sigport-signin exclude="metamask,onekey" app-name="My app"></sigport-signin>
@@ -71,7 +106,10 @@ export class SigportSignIn extends LitElement {
     bare: { type: Boolean, reflect: true },
     hideFooter: { type: Boolean, attribute: 'hide-footer' },
     compact: { type: Boolean, reflect: true },
-    hideApps: { type: Boolean, attribute: 'hide-apps' },
+    hideApps: { attribute: 'hide-apps', converter: hideAppsConverter },
+    hideChevrons: { type: Boolean, attribute: 'hide-chevrons' },
+    sides: {},
+    pasteFirst: { type: Boolean, attribute: 'paste-first' },
     appsLimit: { attribute: 'apps-limit', converter: appsLimitConverter },
     appsMore: { attribute: 'apps-more' },
     manualPairing: { type: Boolean, attribute: 'manual-pairing' },
@@ -120,8 +158,14 @@ export class SigportSignIn extends LitElement {
   declare hideFooter: boolean;
   /** A shorter layout for tight spaces: a smaller code, copy beside the relay, field labels read only by screen readers. */
   declare compact: boolean;
-  /** Hide the lists of extensions and signer apps. */
-  declare hideApps: boolean;
+  /** Hide the lists of extensions and signer apps: all of them (`true`, or the bare attribute), or only these adapters' (`"extension"`, `"extension,remote"`). */
+  declare hideApps: HideApps;
+  /** Draw no chevron on rows that open another view. */
+  declare hideChevrons: boolean;
+  /** Which rows get the square on their right: `all` (the default), `disabled` (only rows that cannot be used) or `none`. */
+  declare sides: Sides;
+  /** In a view with both, put the paste field before the pairing code. Pair with `manual-pairing` so the code waits for a click. */
+  declare pasteFirst: boolean;
   /** How many apps to list before `Show more`: a number, `auto` (as many as fit in the window, the default) or `none`. */
   declare appsLimit: AppsLimit | undefined;
   /** The words on the `Show more` button. `{count}` is the number hidden. */
@@ -164,6 +208,9 @@ export class SigportSignIn extends LitElement {
     this.opening = 'idle';
     this.fitted = new Map();
     this.hideApps = false;
+    this.hideChevrons = false;
+    this.sides = 'all';
+    this.pasteFirst = false;
     this.suggestRelays = false;
     this.manualPairing = false;
     this.strings = {};
@@ -333,7 +380,7 @@ export class SigportSignIn extends LitElement {
     if (state.active && !this.switching) {
       const who = describeAccount(state.active);
       return html`
-        <header part="header"><p class="label">${t.signedInAs}</p><h2 part="title" tabindex="-1">${who.name}</h2><p class="lede">${who.via}</p></header>
+        <header part="header"><p class="label">${t.signedInAs}</p><h2 part="title" tabindex="-1"><slot name="account-${state.active.pubkey}">${who.name}</slot></h2><p class="lede" part="lede">${who.via}</p></header>
         <div class="actions">
           <button type="button" class="btn primary" part="button" @click=${() => sigport.signOut()}>${t.signOut}</button>
           <button type="button" class="btn" part="button" @click=${() => (this.switching = true)}>${t.switchAccount}</button>
@@ -352,7 +399,7 @@ export class SigportSignIn extends LitElement {
               ${remembered.map((account) => {
                 const who = describeAccount(account);
                 return html`<li class="account">
-                  <span class="words"><span class="name">${who.name}</span><span class="hint">${who.via}</span></span>
+                  <span class="words"><span class="name"><slot name="account-${account.pubkey}">${who.name}</slot></span><span class="hint">${who.via}</span></span>
                   <button type="button" class="btn" part="button" ?disabled=${state.busy} @click=${() => sigport.resume(account)}>${t.signInRemembered}</button>
                   <button type="button" class="btn quiet" part="button" aria-label="${t.forget} ${who.name}" @click=${() => sigport.forget(account)}>${t.forget}</button>
                 </li>`;
@@ -383,15 +430,17 @@ export class SigportSignIn extends LitElement {
     return html`<p class="foot">${this.t.footer} <a href="https://github.com/sigport/sigport" target="_blank" rel="noopener">sigport</a></p>`;
   }
 
-  private renderTile(row: { id: string; icon?: readonly string[] | undefined; logo?: string | undefined; label: string }): TemplateResult {
-    if (row.logo) return html`<span class="tile logo" part="tile" aria-hidden="true"><img src=${row.logo} alt="" width="34" height="34" /></span>`;
-    if (row.icon) return html`<span class="tile ${row.id}" part="tile" aria-hidden="true">${icon(row.icon)}</span>`;
-    return html`<span class="tile" part="tile" aria-hidden="true">${row.label.slice(0, 1)}</span>`;
+  /** An icon tile. An adapter's row passes `adapter`, so a page can style one method's tile with `::part(tile-<id>)`. */
+  private renderTile(row: { id: string; icon?: readonly string[] | undefined; logo?: string | undefined; label: string }, adapter = false): TemplateResult {
+    const part = adapter ? `tile tile-${row.id}` : 'tile';
+    if (row.logo) return html`<span class="tile logo" part=${part} aria-hidden="true"><img src=${row.logo} alt="" width="34" height="34" /></span>`;
+    if (row.icon) return html`<span class="tile ${row.id}" part=${part} aria-hidden="true">${icon(row.icon)}</span>`;
+    return html`<span class="tile" part=${part} aria-hidden="true">${row.label.slice(0, 1)}</span>`;
   }
 
   private renderRow(row: Row, state: SigportState): TemplateResult {
     const sigport = this.sigport!;
-    const side = row.side;
+    const side = this.sides === 'none' || (this.sides === 'disabled' && row.enabled) ? undefined : row.side;
     return html`<li>
       <button
         type="button"
@@ -401,9 +450,9 @@ export class SigportSignIn extends LitElement {
         ?disabled=${state.busy || !row.enabled}
         @click=${() => sigport.choose(row.id)}
       >
-        ${this.renderTile(row)}
+        ${this.renderTile(row, true)}
         <span class="words"><span class="name">${row.label}</span><span class="hint">${row.note}</span></span>
-        ${row.opens ? html`<span class="chev" aria-hidden="true">${icon(PATHS.chevronRight, 16)}</span>` : nothing}
+        ${row.opens && !this.hideChevrons ? html`<span class="chev" aria-hidden="true">${icon(PATHS.chevronRight, 16)}</span>` : nothing}
       </button>
       ${side
         ? side.kind === 'catalog'
@@ -432,7 +481,7 @@ export class SigportSignIn extends LitElement {
       const adapter = sigport.adapter(screen.adapter);
       const isExtension = adapter?.kind === 'extension';
       return html`${back}
-        <header part="header"><h2 part="title">${isExtension ? t.extensionsTitle : `${adapter?.label ?? ''}: ${t.apps}`}</h2><p class="lede">${isExtension ? t.extensionsLede : t.appsLede}</p></header>
+        <header part="header"><h2 part="title">${isExtension ? t.extensionsTitle : `${adapter?.label ?? ''}: ${t.apps}`}</h2><p class="lede" part="lede">${isExtension ? t.extensionsLede : t.appsLede}</p></header>
         ${this.renderCatalog(screen.adapter, state)}
         ${error}
         <div class="recheck"><span>${t.installedRecheck}</span><button type="button" class="btn" part="button" @click=${() => sigport.recheck()}>${icon(PATHS.refresh, 16)} ${t.recheck}</button></div>`;
@@ -445,12 +494,15 @@ export class SigportSignIn extends LitElement {
     } else view = sigport.viewOf(screen.adapter);
     if (!view) return back;
     const adapter = sigport.adapter(screen.adapter);
-    const catalog = screen.name === 'view' && adapter?.catalog?.length && !this.hideApps;
+    const catalog = screen.name === 'view' && adapter?.catalog?.length && !appsHidden(this.hideApps, screen.adapter);
+    const form = Boolean(view.fields?.length || view.actions?.length);
     return html`${back}
       <header part="header"><h2 part="title">${view.title}</h2>${view.lede ? html`<p class="lede" part="lede">${view.lede}</p>` : nothing}</header>
-      ${view.pairing ? this.renderPairing(view, state) : nothing}
-      ${view.pairing && (view.fields?.length || view.actions?.length) ? html`<div class="or">${t.orPaste}</div>` : nothing}
-      ${view.fields?.length || view.actions?.length ? this.renderForm(view, state) : nothing}
+      ${this.pasteFirst && view.pairing && form
+        ? html`${this.renderForm(view, state)}<div class="or">${t.orPair}</div>${this.renderPairing(view, state)}`
+        : html`${view.pairing ? this.renderPairing(view, state) : nothing}
+            ${view.pairing && form ? html`<div class="or">${t.orPaste}</div>` : nothing}
+            ${form ? this.renderForm(view, state) : nothing}`}
       ${view.note ? html`<p class="note">${view.note}</p>` : nothing}
       ${error}
       ${catalog ? html`<p class="label" id="signer-apps" style="margin-top:4px">${t.appsTitle}</p>${this.renderCatalog(screen.adapter, state)}` : nothing}`;
@@ -484,7 +536,7 @@ export class SigportSignIn extends LitElement {
           <button type="button" part="row" class="row top" ?disabled=${state.busy} @click=${() => sigport.startPairing()}>
             <span class="tile" part="tile" aria-hidden="true">${icon(PATHS.qr)}</span>
             <span class="words"><span class="name">${state.error ? t.tryAgain : view.pairing!.label}</span><span class="hint">${state.error ? t.tryAgainNote : t.pairingNote}</span></span>
-            <span class="chev" aria-hidden="true">${icon(PATHS.chevronRight, 16)}</span>
+            ${this.hideChevrons ? nothing : html`<span class="chev" aria-hidden="true">${icon(PATHS.chevronRight, 16)}</span>`}
           </button>
         </li></ul>
         ${state.error ? html`<div class="actions center">${changeRelays}</div>` : nothing}`;
@@ -508,7 +560,8 @@ export class SigportSignIn extends LitElement {
         if (this.opening === 'trying' && document.visibilityState === 'visible') this.opening = 'missed';
       }, 1500);
     };
-    const signerApps = sigport.adapter(state.screen.name === 'view' ? state.screen.adapter : '')?.catalog?.length && !this.hideApps;
+    const viewing = state.screen.name === 'view' ? state.screen.adapter : '';
+    const signerApps = sigport.adapter(viewing)?.catalog?.length && !appsHidden(this.hideApps, viewing);
     return html`<figure class="qr" part="qr">
       <a class="qr-code" part="qr-code" href=${uri} aria-label=${t.openInSigner} title=${t.openInSigner} @click=${tapped}>
         ${svg`<svg viewBox="0 0 ${qr.size} ${qr.size}" role="img" aria-label="Pairing code as a QR code" shape-rendering="crispEdges"><path d=${d} fill="#000"></path></svg>`}

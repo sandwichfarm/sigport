@@ -6,10 +6,10 @@
 
 - [Getting started](https://sigport.dev/docs/guide/getting-started): install `@sigport/elements` and add `<sigport-signin>`
 - [Choosing sign-in methods](https://sigport.dev/docs/guide/choosing-methods): `all({ exclude })` or an explicit list of adapters
-- [Apps and pairing](https://sigport.dev/docs/guide/apps): the extension and signer app lists (`@sigport/apps`, JSON), `apps-limit` (number, `auto`, `none`), `hide-apps`, `compact`, `manual-pairing`; pairing relays with failover, `suggest-relays` (NIP-66)
+- [Apps and pairing](https://sigport.dev/docs/guide/apps): the extension and signer app lists (`@sigport/apps`, JSON), `apps-limit` (number, `auto`, `none`), `hide-apps` (all, or adapter ids), `compact`, `manual-pairing`; pairing relays with failover, `suggest-relays` (NIP-66)
 - [Frameworks](https://sigport.dev/docs/guide/frameworks): React, Vue, Svelte, Solid, Angular, plain HTML
 - [Your own UI](https://sigport.dev/docs/guide/headless): the headless store and `describeRows`
-- [Theming and customizing](https://sigport.dev/docs/guide/customize): `--sigport-*` tokens, parts, strings, subclassing
+- [Theming and customizing](https://sigport.dev/docs/guide/customize): `--sigport-*` tokens, parts (including `tile-<id>`), strings, matching an existing screen (`hide-chevrons`, `sides`, `paste-first`, `account-<pubkey>` slot), subclassing
 - [The MetaMask Snap](https://sigport.dev/docs/guide/metamask-snap): `@sigport/snap`, its methods, NIP-06 identity, and where it installs today
 
 ## Adapters

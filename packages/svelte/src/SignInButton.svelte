@@ -1,8 +1,8 @@
 <script>
   import { onMount } from 'svelte';
 
-  /** @type {{ sigport?: import('@sigport/core').Sigport, theme?: 'light' | 'dark' | 'auto', include?: string, exclude?: string, appName?: string, snapId?: string, hideApps?: boolean, appsLimit?: number | 'auto' | 'none', appsMore?: string, manualPairing?: boolean, compact?: boolean, relayTimeout?: number, suggestRelays?: boolean, relayMonitors?: string | string[], monitorPubkeys?: string | string[], monitorMaxAge?: string, strings?: Record<string, string>, bare?: boolean, onsignin?: (account: import('applesauce-accounts').IAccount) => void, onsignout?: () => void }} */
-  let { sigport, theme = 'auto', include, exclude, appName, snapId, hideApps = false, appsLimit, appsMore, manualPairing = false, compact = false, relayTimeout, suggestRelays = false, relayMonitors, monitorPubkeys, monitorMaxAge, strings, bare = false, onsignin, onsignout } = $props();
+  /** @type {{ sigport?: import('@sigport/core').Sigport, theme?: 'light' | 'dark' | 'auto', include?: string, exclude?: string, appName?: string, snapId?: string, hideApps?: boolean | string | string[], hideChevrons?: boolean, sides?: 'all' | 'disabled' | 'none', pasteFirst?: boolean, appsLimit?: number | 'auto' | 'none', appsMore?: string, manualPairing?: boolean, compact?: boolean, relayTimeout?: number, suggestRelays?: boolean, relayMonitors?: string | string[], monitorPubkeys?: string | string[], monitorMaxAge?: string, strings?: Record<string, string>, bare?: boolean, onsignin?: (account: import('applesauce-accounts').IAccount) => void, onsignout?: () => void }} */
+  let { sigport, theme = 'auto', include, exclude, appName, snapId, hideApps = false, hideChevrons = false, sides, pasteFirst = false, appsLimit, appsMore, manualPairing = false, compact = false, relayTimeout, suggestRelays = false, relayMonitors, monitorPubkeys, monitorMaxAge, strings, bare = false, onsignin, onsignout } = $props();
 
   /** @type {HTMLElement & { sigport?: unknown, strings?: unknown } | undefined} */
   let element = $state();
@@ -25,7 +25,10 @@
   {exclude}
   app-name={appName}
   snap-id={snapId}
-  hide-apps={hideApps ? '' : undefined}
+  hide-apps={hideApps === true ? '' : Array.isArray(hideApps) ? hideApps.join(',') : hideApps || undefined}
+  hide-chevrons={hideChevrons ? '' : undefined}
+  {sides}
+  paste-first={pasteFirst ? '' : undefined}
   apps-limit={appsLimit}
   apps-more={appsMore}
   manual-pairing={manualPairing ? '' : undefined}

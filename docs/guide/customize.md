@@ -25,6 +25,7 @@ sigport-button {
 | `--sigport-top-bg` | The suggested row's fill |
 | `--sigport-danger` | Errors |
 | `--sigport-radius`, `--sigport-width` | Corner radius, panel width |
+| `--sigport-pad`, `--sigport-lede-size` | Padding inside the card (`clamp(20px, 5vw, 32px)`), the lede's font size (`14px`) |
 | `--sigport-font`, `--sigport-mono`, `--sigport-ease` | Type and motion |
 
 ## Light and dark
@@ -38,6 +39,29 @@ sigport-button {
 - `hide-apps`, `apps-limit` and `apps-more` control the extension and signer app lists, and `manual-pairing` waits for a click before showing the QR code. `relay-timeout`, `suggest-relays`, `relay-monitors`, `monitor-pubkeys` and `monitor-max-age` set up the pairing relays. See [Apps and pairing](./apps).
 - `compact` gives a shorter layout for tight spaces: a smaller code, copy beside the relay, and field labels read only by screen readers.
 
+## Matching an existing screen
+
+To make the panel look like a sign-in screen you already have, without subclassing:
+
+- `hide-chevrons` draws no chevron on rows that open another view.
+- `sides="disabled"` keeps the square on the right of a row only on rows that can't be used, such as a missing extension's link to NIP-07. `sides="none"` drops them all. The default, `all`, also gives usable rows an info or apps square.
+- `hide-apps="extension"` hides only that adapter's apps (a comma-separated list of ids; bare `hide-apps` hides them all). With the extension's apps hidden, a missing extension is a disabled "None found" row with an info square, rather than a row that opens the extension list.
+- `paste-first`, with `manual-pairing`, puts the remote signer's paste field first, then "or pair from the signer" and the button that shows the code.
+- Each method's tile is its own part, `tile-<id>`, so it can be colored on its own:
+
+  ```css
+  sigport-signin::part(tile-extension) { background: #7c3aed; color: #fff; }
+  sigport-signin::part(tile-remote) { background: #ede9fe; color: #5b21b6; }
+  sigport-signin::part(tile-guest) { background: var(--sigport-accent); color: var(--sigport-accent-ink); }
+  ```
+- A remembered or signed-in account's name has a slot, `account-<pubkey>`, with the name sigport knows as its fallback. Fill it with the profile name:
+
+  ```html
+  <sigport-signin>
+    <span slot="account-3bf0c63f…459d">fiatjaf</span>
+  </sigport-signin>
+  ```
+
 ## Parts
 
 For anything the tokens don't reach:
@@ -47,7 +71,7 @@ sigport-signin::part(title) { font-family: 'Fraunces', serif; }
 sigport-signin::part(row) { min-height: 56px; }
 ```
 
-The parts are `card`, `header`, `title`, `lede`, `row`, `tile`, `side`, `button`, `field`, `input`, `qr` and `error`. `<sigport-button>` also has `dialog`.
+The parts are `card`, `header`, `title`, `lede`, `row`, `tile`, `side`, `button`, `field`, `input`, `qr` and `error`. Each adapter's tile is also `tile-<id>`, such as `tile-extension`. `<sigport-button>` also has `dialog`.
 
 ## Words
 
