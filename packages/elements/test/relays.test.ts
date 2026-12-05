@@ -1,7 +1,7 @@
 import { createSigport, type PageScope } from '@sigport/core';
 import { remote } from '@sigport/core/adapters/remote';
 import { finalizeEvent, generateSecretKey } from 'nostr-tools/pure';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../src/define.js';
 import type { SigportSignIn } from '../src/signin.js';
 
@@ -115,10 +115,16 @@ describe('remote signer relays in the panel', () => {
       const input = pane.querySelector<HTMLInputElement>('#relay-input')!;
       input.value = 'relay.pri';
       input.dispatchEvent(new InputEvent('input'));
-      await tick(10);
-      await pane.updateComplete;
-      const options = [...pane.querySelectorAll('[role=option] code')].map((node) => node.textContent);
-      expect(options).toEqual(suggest ? ['relay.primal.net'] : []);
+      const options = async () => {
+        await pane.updateComplete;
+        return [...pane.querySelectorAll('[role=option] code')].map((node) => node.textContent);
+      };
+      // Reading the monitor report checks its signature, which can take a while on a slow runner.
+      if (suggest) await vi.waitFor(async () => expect(await options()).toEqual(['relay.primal.net']), { timeout: 3000, interval: 20 });
+      else {
+        await tick(50);
+        expect(await options()).toEqual([]);
+      }
       document.body.innerHTML = '';
     }
   });
