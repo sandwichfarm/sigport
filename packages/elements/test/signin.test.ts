@@ -162,6 +162,19 @@ describe('<sigport-signin>', () => {
     element.remove();
   });
 
+  it('names the list and its items as parts, so a page can lay them out as a grid', async () => {
+    const element = await mount({} as PageScope);
+    const list = element.shadowRoot!.querySelector('.pane.list ul[part~="list"]')!;
+    expect(list).not.toBeNull();
+    for (const row of rows(element)) {
+      const emphasis = [...row.classList].find((c) => ['top', 'likely', 'quiet'].includes(c));
+      expect(row.closest('li')!.getAttribute('part')).toBe(`item item-${emphasis}`);
+    }
+    const toggle = list.querySelector('li.toggle');
+    if (toggle) expect(toggle.getAttribute('part')).toBe('item item-toggle');
+    element.remove();
+  });
+
   it('names each adapter\'s tile as a part', async () => {
     const element = await mount({} as PageScope);
     const remote = rows(element).find((row) => row.dataset.adapter === 'remote')!;

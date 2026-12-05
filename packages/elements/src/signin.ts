@@ -409,10 +409,10 @@ export class SigportSignIn extends LitElement {
         : nothing}
       ${state.status !== 'ready'
         ? html`<p class="looking" role="status">${t.looking}</p>`
-        : html`<ul aria-label=${t.title}>
+        : html`<ul aria-label=${t.title} part="list">
             ${rows.shown.map((row) => this.renderRow(row, state))}
             ${rows.others.length
-              ? html`<li class="toggle">
+              ? html`<li class="toggle" part="item item-toggle">
                   <button type="button" class="more" aria-expanded=${this.showOthers ? 'true' : 'false'} @click=${() => (this.showOthers = !this.showOthers)}>
                     ${t.others} (${rows.others.length}) ${icon(this.showOthers ? PATHS.chevronUp : PATHS.chevronDown, 14)}
                   </button>
@@ -443,7 +443,8 @@ export class SigportSignIn extends LitElement {
     const side = this.sides === 'none' || (this.sides === 'disabled' && row.enabled) ? undefined : row.side;
     // `::part()` takes no classes, so emphasis, adapter and state go in the part list too.
     const part = ['row', `row-${row.emphasis}`, `row-${row.id}`, ...(row.enabled ? [] : ['row-disabled']), ...(row.dashed ? ['row-dashed'] : [])].join(' ');
-    return html`<li>
+    // The list item is a part too, so a page that lays the list out as a grid can make a row span it.
+    return html`<li part="item item-${row.emphasis}">
       <button
         type="button"
         part=${part}
