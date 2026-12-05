@@ -97,6 +97,19 @@ describe('a session', () => {
     expect(asked).toEqual(['bob', 'alice']);
   });
 
+  it('remembers the relays a person was found with', async () => {
+    const nprofile = 'nprofile1qy8hwumn8ghj7u3wv4uxzmtsd3jsqgpm7rrrljungc6q0tuh5hj7ue863q73qlheu4vywtzwhx42a7j9n54dxmpg';
+    const sigport = createSigport({ adapters: [readonly()], storage: null, scope: {} as PageScope });
+    await sigport.choose('readonly');
+    await sigport.run('continue', { person: nprofile });
+    expect(sigport.getState().active?.metadata).toEqual({ relays: ['wss://r.example'] });
+    const hosted = createSigport({ adapters: [readonly({ locate: async () => ({ pubkey: 'EF'.repeat(32), relays: ['wss://h.example'] }) })], storage: null, scope: {} as PageScope });
+    await hosted.choose('readonly');
+    await hosted.run('continue', { person: 'anyone' });
+    expect(hosted.getState().active?.pubkey).toBe('ef'.repeat(32));
+    expect(hosted.getState().active?.metadata).toEqual({ relays: ['wss://h.example'] });
+  });
+
   it('works with a hand-written adapter', async () => {
     const key = new PrivateKeySigner();
     const { PrivateKeyAccount } = await import('applesauce-accounts/accounts');

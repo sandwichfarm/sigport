@@ -75,10 +75,11 @@ export async function locatePerson(input: string, fetcher: typeof fetch = fetch)
 /** What `readonly()` is told. */
 export interface ReadonlyOptions {
   /**
-   * The host's own lookup, in place of {@link locatePerson}: given what was
-   * pasted, resolve to a hex public key, or throw `invalid:person`.
+   * The host's own lookup, in place of {@link locateProfile}: given what was
+   * pasted, resolve to a hex public key (or a {@link Person}, to keep relays),
+   * or throw `invalid:person`.
    */
-  readonly locate?: (input: string) => Promise<string>;
+  readonly locate?: (input: string) => Promise<string | Person>;
 }
 
 /**
@@ -102,6 +103,21 @@ export const readonly = (options: ReadonlyOptions = {}) =>
     view: {
       title: 'Read-only',
       fields: [{ name: 'person', label: 'Identity', placeholder: 'npub, nprofile, name@domain or hex', mono: true, autocomplete: 'off' }],
-      actions: [{ id: 'continue', label: 'Continue', primary: true, needs: ['person'], run: async ({ values }) => ReadonlyAccount.fromPubkey(await (options.locate ?? locatePerson)(values.person ?? '')) }],
+      actions: [
+        {
+          id: 'continue',
+          label: 'Continue',
+          primary: true,
+          needs: ['person'],
+          run: async ({ values }) => {
+            const found = await (options.locate ?? locateProfile)(values.person ?? '');
+            const person: Person = typeof found === 'string' ? { pubkey: found, relays: [] } : found;
+            const account = ReadonlyAccount.fromPubkey(person.pubkey.toLowerCase());
+            // Remembered with the account, so the person's profile can be fetched from their relays.
+            if (person.relays.length) account.metadata = { relays: [...person.relays] };
+            return account;
+          },
+        },
+      ],
     },
   });

@@ -139,13 +139,13 @@ Watch as anyone, sign nothing. Accepts hex, `npub`, `nprofile` or a NIP-05 addre
 
 ```ts
 import { readonly, locatePerson, locateProfile } from '@sigport/core/adapters/readonly';
-readonly({ locate? }); // locate: (input) => Promise<hex pubkey>, or throw 'invalid:person'
+readonly({ locate? }); // locate: (input) => Promise<hex pubkey | { pubkey, relays }>, or throw 'invalid:person'
 
 await locatePerson('nprofile1…');  // '3bf0…'
 await locateProfile('nprofile1…'); // { pubkey: '3bf0…', relays: ['wss://…'] }
 ```
 
-Pass `locate` to find people with the host's own lookup instead of `locatePerson`. `locateProfile` also returns the relays an `nprofile` names, or that a NIP-05 address's `nostr.json` lists, so the person's profile can be fetched from them.
+Pass `locate` to find people with the host's own lookup instead of `locatePerson`. `locateProfile` also returns the relays an `nprofile` names, or that a NIP-05 address's `nostr.json` lists, so the person's profile can be fetched from them. The adapter keeps those relays on the account, as `account.metadata.relays`, whichever lookup found them.
 
 ## guest
 
