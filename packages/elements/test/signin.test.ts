@@ -144,6 +144,24 @@ describe('<sigport-signin>', () => {
     element.remove();
   });
 
+  it('names each row\'s emphasis, adapter and state as parts', async () => {
+    const element = await mount({} as PageScope);
+    const parts = (id: string) => rows(element).find((row) => row.dataset.adapter === id)!.getAttribute('part')!.split(' ');
+    for (const row of rows(element)) {
+      const list = row.getAttribute('part')!.split(' ');
+      expect(list.slice(0, 3)).toEqual(['row', `row-${[...row.classList].find((c) => ['top', 'likely', 'quiet'].includes(c))}`, `row-${row.dataset.adapter}`]);
+    }
+    expect(parts('guest')).toContain('row-dashed');
+    expect(parts('remote')).not.toContain('row-disabled');
+    // No extension and no apps list: the extension row can't be used.
+    element.sigport = createSigport({ adapters: all({ extension: { apps: false } }), storage: null, scope: {} as PageScope, waitMs: 5 });
+    await element.updateComplete;
+    await element.sigport.detect();
+    await element.updateComplete;
+    expect(parts('extension')).toContain('row-disabled');
+    element.remove();
+  });
+
   it('names each adapter\'s tile as a part', async () => {
     const element = await mount({} as PageScope);
     const remote = rows(element).find((row) => row.dataset.adapter === 'remote')!;
