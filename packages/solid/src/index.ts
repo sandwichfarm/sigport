@@ -40,7 +40,9 @@ export interface SignInProps {
   readonly exclude?: string;
   readonly appName?: string;
   readonly snapId?: string;
-  readonly hideApps?: boolean;
+  readonly hideApps?: boolean | string | readonly string[];
+  readonly hideChevrons?: boolean;
+  readonly sides?: 'all' | 'disabled' | 'none';
   readonly appsLimit?: number | 'auto' | 'none';
   readonly appsMore?: string;
   readonly manualPairing?: boolean;
@@ -66,12 +68,13 @@ function wrapper(tag: 'sigport-signin' | 'sigport-button') {
       if (sigport) element.sigport = sigport;
       if (props.strings) element.strings = props.strings;
       element.setAttribute('theme', props.theme ?? 'auto');
-      for (const [name, value] of [['include', props.include], ['exclude', props.exclude], ['app-name', props.appName], ['snap-id', props.snapId], ['apps-limit', props.appsLimit === undefined ? undefined : String(props.appsLimit)], ['apps-more', props.appsMore], ['relay-timeout', props.relayTimeout === undefined ? undefined : String(props.relayTimeout)], ['relay-monitors', joined(props.relayMonitors)], ['monitor-pubkeys', joined(props.monitorPubkeys)], ['monitor-max-age', props.monitorMaxAge]] as const) {
+      for (const [name, value] of [['include', props.include], ['exclude', props.exclude], ['app-name', props.appName], ['snap-id', props.snapId], ['apps-limit', props.appsLimit === undefined ? undefined : String(props.appsLimit)], ['apps-more', props.appsMore], ['relay-timeout', props.relayTimeout === undefined ? undefined : String(props.relayTimeout)], ['relay-monitors', joined(props.relayMonitors)], ['monitor-pubkeys', joined(props.monitorPubkeys)], ['monitor-max-age', props.monitorMaxAge], ['hide-apps', typeof props.hideApps === 'boolean' ? undefined : joined(props.hideApps)], ['sides', props.sides]] as const) {
         if (value) element.setAttribute(name, value);
         else element.removeAttribute(name);
       }
       element.toggleAttribute('bare', Boolean(props.bare));
-      element.toggleAttribute('hide-apps', Boolean(props.hideApps));
+      if (typeof props.hideApps === 'boolean' || props.hideApps === undefined) element.toggleAttribute('hide-apps', Boolean(props.hideApps));
+      element.toggleAttribute('hide-chevrons', Boolean(props.hideChevrons));
       element.toggleAttribute('manual-pairing', Boolean(props.manualPairing));
       element.toggleAttribute('suggest-relays', Boolean(props.suggestRelays));
       element.toggleAttribute('compact', Boolean(props.compact));

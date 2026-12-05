@@ -1,7 +1,7 @@
 import { describeAccount, type Sigport, type SigportState } from '@sigport/core';
 import { LitElement, css, html, nothing, type TemplateResult } from 'lit';
 import { icon, PATHS } from './icons.js';
-import { SigportSignIn, appsLimitConverter, type AppsLimit } from './signin.js';
+import { SigportSignIn, appsLimitConverter, hideAppsConverter, type AppsLimit, type HideApps, type Sides } from './signin.js';
 import { DEFAULT_STRINGS, type Strings } from './strings.js';
 import { styles } from './styles.js';
 
@@ -39,7 +39,9 @@ export class SigportButton extends LitElement {
     snapId: { attribute: 'snap-id' },
     relays: {},
     namespace: {},
-    hideApps: { type: Boolean, attribute: 'hide-apps' },
+    hideApps: { attribute: 'hide-apps', converter: hideAppsConverter },
+    hideChevrons: { type: Boolean, attribute: 'hide-chevrons' },
+    sides: {},
     appsLimit: { attribute: 'apps-limit', converter: appsLimitConverter },
     relayTimeout: { type: Number, attribute: 'relay-timeout' },
     suggestRelays: { type: Boolean, attribute: 'suggest-relays' },
@@ -61,7 +63,9 @@ export class SigportButton extends LitElement {
   declare snapId: string | undefined;
   declare relays: string | undefined;
   declare namespace: string | undefined;
-  declare hideApps: boolean;
+  declare hideApps: HideApps;
+  declare hideChevrons: boolean;
+  declare sides: Sides;
   declare appsLimit: AppsLimit | undefined;
   declare relayTimeout: number | undefined;
   declare suggestRelays: boolean;
@@ -82,6 +86,8 @@ export class SigportButton extends LitElement {
     this.strings = {};
     this.theme = 'auto';
     this.hideApps = false;
+    this.hideChevrons = false;
+    this.sides = 'all';
     this.manualPairing = false;
     this.compact = false;
     this.suggestRelays = false;
@@ -146,7 +152,7 @@ export class SigportButton extends LitElement {
         <div class="wrap">
           <button type="button" class="close" aria-label=${t.close} @click=${() => this.close()}>${icon(PATHS.close)}</button>
           ${this.sigport
-            ? html`<sigport-signin .sigport=${this.sigport} .strings=${this.strings} theme=${this.theme} ?hide-apps=${this.hideApps} .appsLimit=${this.appsLimit} .appsMore=${this.appsMore} ?compact=${this.compact} @sigport-signin=${() => this.close()}></sigport-signin>`
+            ? html`<sigport-signin .sigport=${this.sigport} .strings=${this.strings} theme=${this.theme} .hideApps=${this.hideApps} ?hide-chevrons=${this.hideChevrons} .sides=${this.sides} .appsLimit=${this.appsLimit} .appsMore=${this.appsMore} ?compact=${this.compact} @sigport-signin=${() => this.close()}></sigport-signin>`
             : nothing}
         </div>
       </dialog>

@@ -132,4 +132,4 @@ The ranking, as a pure function.
 
 `@sigport/elements/define` registers `<sigport-signin>` and `<sigport-button>` with every built-in adapter.
 
-Attributes: `app-name`, `include`, `exclude`, `snap-id`, `relays`, `namespace`, `theme`, `bare`, `hide-footer`, `hide-apps`, `apps-limit` (a number, `auto` or `none`), `apps-more`, `manual-pairing`, `compact`, `relay-timeout`, `suggest-relays`, `relay-monitors`, `monitor-pubkeys`, `monitor-max-age`. Properties: `sigport`, `strings`. Events: `sigport-signin` (`detail.account`), `sigport-signout`.
+Attributes: `app-name`, `include`, `exclude`, `snap-id`, `relays`, `namespace`, `theme`, `bare`, `hide-footer`, `hide-apps` (bare for all, or adapter ids), `hide-chevrons`, `sides` (`all`, `disabled` or `none`), `apps-limit` (a number, `auto` or `none`), `apps-more`, `manual-pairing`, `compact`, `relay-timeout`, `suggest-relays`, `relay-monitors`, `monitor-pubkeys`, `monitor-max-age`. Properties: `sigport`, `strings`. Events: `sigport-signin` (`detail.account`), `sigport-signout`. Slots: `account-<pubkey>`, an account's name. Parts: as in [Theming](../guide/customize#parts), plus `tile-<id>` per adapter.

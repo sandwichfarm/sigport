@@ -62,7 +62,7 @@ all({
 
 | Adapter option | Attribute | |
 |---|---|---|
-| `apps: false` | `hide-apps` | No apps section. A missing extension no longer opens a list; its row links to the download instead |
+| `apps: false` | `hide-apps`, or `hide-apps="extension"` for one adapter | No apps section. A missing extension no longer opens a list; it is disabled, with a square linking to NIP-07 |
 | `appsLimit: 'auto'` | `apps-limit="auto"` | The default. As many as fit in the window, at least two, then a `Show more` button |
 | `appsLimit: 3` | `apps-limit="3"` | List three, then `Show more`. An installed app is always listed |
 | `appsLimit: 'none'` | `apps-limit="none"` | List them all |

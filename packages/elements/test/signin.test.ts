@@ -3,7 +3,7 @@ import { all } from '@sigport/core/all';
 import { PrivateKeySigner } from 'applesauce-signers';
 import { describe, expect, it } from 'vitest';
 import '../src/define.js';
-import type { SigportSignIn } from '../src/signin.js';
+import { appsHidden, hideAppsConverter, type SigportSignIn } from '../src/signin.js';
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -86,6 +86,76 @@ describe('<sigport-signin>', () => {
     }
     expect(checked).toContain('local:password');
     expect(checked).toContain('local:confirm');
+    element.remove();
+  });
+  it('reads hide-apps as all adapters or a list of them', () => {
+    expect(hideAppsConverter.fromAttribute(null)).toBe(false);
+    expect(hideAppsConverter.fromAttribute('')).toBe(true);
+    expect(hideAppsConverter.fromAttribute('extension, remote')).toEqual(['extension', 'remote']);
+    expect(appsHidden(true, 'remote')).toBe(true);
+    expect(appsHidden(['extension'], 'remote')).toBe(false);
+    expect(appsHidden('extension', 'extension')).toBe(true);
+  });
+
+  it('hides one adapter\'s apps: a missing extension is disabled and links to NIP-07', async () => {
+    const element = document.createElement('sigport-signin') as SigportSignIn;
+    element.setAttribute('hide-apps', 'extension');
+    document.body.append(element);
+    await element.updateComplete;
+    await element.sigport!.detect();
+    await element.updateComplete;
+    expect(element.sigport!.adapter('extension')?.catalog?.length ?? 0).toBe(0);
+    expect(element.sigport!.adapter('remote')?.catalog?.length).toBeGreaterThan(0);
+    const extensionRow = rows(element).find((row) => row.dataset.adapter === 'extension')!;
+    expect(extensionRow.disabled).toBe(true);
+    expect(extensionRow.textContent).toContain('None found');
+    expect(extensionRow.closest('li')!.querySelector('a.side[href*="07.md"]')).not.toBeNull();
+    element.remove();
+  });
+
+  it('draws no chevrons, and side squares only where asked', async () => {
+    const element = await mount({} as PageScope);
+    const list = () => element.shadowRoot!.querySelector('.pane.list')!;
+    expect(list().querySelector('.chev')).not.toBeNull();
+    element.hideChevrons = true;
+    await element.updateComplete;
+    expect(list().querySelector('.chev')).toBeNull();
+
+    // Every row the plan gives a side to: usable ones only lose theirs under `disabled`.
+    element.hideApps = 'extension';
+    element.sigport = createSigport({ adapters: all({ extension: { apps: false } }), storage: null, scope: {} as PageScope, waitMs: 5 });
+    await element.updateComplete;
+    await element.sigport.detect();
+    await element.updateComplete;
+    const sides = () => [...list().querySelectorAll('.side')].map((side) => (side.closest('li')!.querySelector('button.row') as HTMLButtonElement).disabled);
+    expect(sides()).toContain(true);
+    element.sides = 'disabled';
+    await element.updateComplete;
+    expect(sides().length).toBeGreaterThan(0);
+    expect(sides().every(Boolean)).toBe(true);
+    element.sides = 'none';
+    await element.updateComplete;
+    expect(sides()).toEqual([]);
+    element.remove();
+  });
+
+  it('names each adapter\'s tile as a part', async () => {
+    const element = await mount({} as PageScope);
+    const remote = rows(element).find((row) => row.dataset.adapter === 'remote')!;
+    expect(remote.querySelector('.tile')!.getAttribute('part')).toBe('tile tile-remote');
+    element.remove();
+  });
+
+  it('lets the page name an account through a slot', async () => {
+    const element = await mount({} as PageScope);
+    const pubkey = 'ab'.repeat(32);
+    await element.sigport!.choose('readonly');
+    await element.sigport!.run('continue', { person: pubkey });
+    await tick();
+    await element.updateComplete;
+    const slot = element.shadowRoot!.querySelector<HTMLSlotElement>(`.pane.list h2 slot[name="account-${pubkey}"]`);
+    expect(slot).not.toBeNull();
+    expect(slot!.textContent).toContain(pubkey.slice(0, 8));
     element.remove();
   });
 });

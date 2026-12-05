@@ -16,7 +16,9 @@ export interface SignInProps {
   exclude?: string;
   appName?: string;
   snapId?: string;
-  hideApps?: boolean;
+  hideApps?: boolean | string | string[];
+  hideChevrons?: boolean;
+  sides?: 'all' | 'disabled' | 'none';
   appsLimit?: number;
   appsMore?: string;
   manualPairing?: boolean;
