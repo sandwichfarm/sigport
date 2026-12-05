@@ -71,7 +71,7 @@ sigport-signin::part(title) { font-family: 'Fraunces', serif; }
 sigport-signin::part(row) { min-height: 56px; }
 ```
 
-The parts are `card`, `header`, `title`, `lede`, `row`, `tile`, `side`, `button`, `field`, `input`, `qr` and `error`. Each adapter's tile is also `tile-<id>`, such as `tile-extension`.
+The parts are `card`, `header`, `title`, `lede`, `list`, `item`, `row`, `tile`, `side`, `button`, `field`, `input`, `qr` and `error`. Each adapter's tile is also `tile-<id>`, such as `tile-extension`.
 
 `::part()` can't be combined with classes, so a row's emphasis, adapter and state are parts too:
 
@@ -87,7 +87,17 @@ The parts are `card`, `header`, `title`, `lede`, `row`, `tile`, `side`, `button`
 sigport-signin::part(row-top) { background: var(--brand-accent-soft); border-color: var(--brand-accent); }
 sigport-signin::part(row-dashed) { border-color: var(--brand-accent); }
 sigport-signin::part(row-disabled) { opacity: 1; color: #71717a; }
-``` `<sigport-button>` also has `dialog`.
+```
+
+The list of methods is `list`, and each of its items is `item`, also named by emphasis (`item-top`, `item-likely`, `item-quiet`); the "Other sign-in options" button's item is `item-toggle`. The list is already a CSS grid, so two columns take a few lines:
+
+```css
+sigport-signin.tiles::part(list) { grid-template-columns: 1fr 1fr; }
+sigport-signin.tiles::part(item-top), sigport-signin.tiles::part(item-toggle) { grid-column: 1 / -1; }
+sigport-signin.tiles::part(row) { flex-direction: column; align-items: flex-start; min-height: 120px; }
+```
+
+The [homepage](https://sigport.dev/) demo's Custom layout is built this way. `<sigport-button>` also has `dialog`.
 
 ## Words
 

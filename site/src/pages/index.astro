@@ -43,6 +43,12 @@ const jsonLd = {
   ],
 };
 const frameworks = ['HTML', 'React', 'Vue', 'Svelte', 'Solid', 'Angular'];
+// What the demo's Customize panel offers: each signer by its adapter id, and accent colors (white text passes 4.5:1 on each).
+const signers = [
+  ['extension', 'Browser extension'], ['remote', 'Remote signer'], ['passkey', 'Passkey'], ['metamask', 'MetaMask'],
+  ['onekey', 'OneKey'], ['local', 'Local identity'], ['readonly', 'Read-only'], ['guest', 'Just look around'],
+];
+const accents = [['', 'Graphite'], ['#2563eb', 'Blue'], ['#7c3aed', 'Violet'], ['#15803d', 'Green'], ['#c2410c', 'Orange']];
 ---
 
 <!doctype html>
@@ -119,6 +125,44 @@ const frameworks = ['HTML', 'React', 'Vue', 'Svelte', 'Solid', 'Angular'];
       sigport-signin { --sigport-width: 26.5rem; display: block; width: 26.5rem; min-height: 32rem; }
       sigport-signin::part(lede) { display: none; }
 
+      .demo { position: relative; width: 26.5rem; }
+      .tools { display: flex; justify-self: end; }
+      .gear { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; font: 500 14px var(--font); color: var(--ink); background: var(--raised); border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
+      .gear[aria-expanded='true'] { border-color: var(--ink); }
+      .customize { position: absolute; top: 0; right: calc(100% + 20px); z-index: 2; width: 21.5rem; display: grid; gap: 18px; padding: 18px; background: var(--raised); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 24px 60px rgb(0 0 0 / 0.35); }
+      .customize[hidden] { display: none; }
+      .customize header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+      .customize h2 { margin: 0 0 6px; font-size: 16px; line-height: 1.3; }
+      .customize header p { margin: 0; font: 13px/1.45 var(--font); color: var(--muted); }
+      .customize .close { flex: none; width: 32px; height: 32px; display: grid; place-items: center; color: var(--muted); background: none; border: 0; border-radius: 8px; cursor: pointer; }
+      .customize fieldset { margin: 0; padding: 0; border: 0; display: grid; gap: 8px; min-width: 0; }
+      .customize legend { padding: 0; margin-bottom: 8px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+      .switches { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; }
+      .switch { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; cursor: pointer; }
+      .switch input { appearance: none; flex: none; width: 28px; height: 16px; margin: 0; border-radius: 999px; background: var(--line); position: relative; cursor: pointer; }
+      .switch input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); transition: left 120ms; }
+      .switch input:checked { background: var(--ink); }
+      .switch input:checked::after { left: 14px; background: var(--bg); }
+      .segmented { display: flex; padding: 2px; border: 1px solid var(--line); border-radius: 10px; }
+      .segmented label { flex: 1; }
+      .segmented input { position: absolute; opacity: 0; pointer-events: none; }
+      .segmented span { display: grid; place-items: center; min-height: 32px; font-size: 13px; color: var(--muted); border-radius: 8px; cursor: pointer; }
+      .segmented input:checked + span { background: var(--line); color: var(--ink); }
+      .segmented input:focus-visible + span, .swatches input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+      .swatches { display: flex; gap: 10px; padding: 4px 2px; }
+      .swatches input { position: absolute; opacity: 0; pointer-events: none; }
+      .swatches span { display: block; width: 24px; height: 24px; border-radius: 50%; background: var(--swatch); border: 2px solid var(--raised); outline: 2px solid transparent; cursor: pointer; }
+      .swatches span.graphite { --swatch: var(--ink); }
+      .swatches input:checked + span { outline-color: var(--ink); }
+      .customize pre { margin: 0; padding: 10px 12px; background: var(--code); color: #d4d4d8; border-radius: 10px; font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+      /* The Custom layout: nothing but ::part() rules on the stock element, as an app could write. */
+      sigport-signin.custom::part(list) { grid-template-columns: 1fr 1fr; gap: 10px; }
+      sigport-signin.custom::part(item-top), sigport-signin.custom::part(item-toggle) { grid-column: 1 / -1; }
+      sigport-signin.custom::part(row) { flex-direction: column; align-items: flex-start; gap: 12px; min-height: 116px; padding: 16px; border-radius: 18px; }
+      sigport-signin.custom::part(row-top) { background: var(--sigport-accent); border-color: var(--sigport-accent); --sigport-ink: var(--sigport-accent-ink); --sigport-muted: var(--sigport-accent-ink); --sigport-raised: var(--sigport-accent); }
+      sigport-signin.custom::part(tile) { width: 40px; height: 40px; border-radius: 50%; }
+
       .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 14px clamp(16px, 4vw, 40px); font-size: 13px; color: var(--muted); }
       .foot code { font-family: var(--mono); font-size: 12px; }
 
@@ -164,6 +208,49 @@ const frameworks = ['HTML', 'React', 'Vue', 'Svelte', 'Solid', 'Angular'];
       </section>
 
       <section class="demo" aria-label="Live demo">
+        <div class="tools">
+          <button type="button" class="gear" aria-expanded="false" aria-controls="customize">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+            Customize the demo
+          </button>
+        </div>
+        <form id="customize" class="customize" aria-labelledby="customize-title" hidden>
+          <header>
+            <div>
+              <h2 id="customize-title">Match sigport to your site's identity</h2>
+              <p>A demo of what your app can set.</p>
+            </div>
+            <button type="button" class="close" aria-label="Close">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </header>
+          <fieldset>
+            <legend>Signers</legend>
+            <div class="switches">
+              {signers.map(([id, label]) => <label class="switch"><input type="checkbox" name="signer" value={id} checked />{label}</label>)}
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Theme</legend>
+            <div class="segmented">
+              {['auto', 'light', 'dark'].map((theme) => <label><input type="radio" name="theme" value={theme} checked={theme === 'auto'} /><span>{theme[0].toUpperCase() + theme.slice(1)}</span></label>)}
+            </div>
+            <div class="swatches">
+              {accents.map(([color, label]) => <label title={label}><input type="radio" name="accent" value={color} checked={color === ''} aria-label={label} /><span class={color ? undefined : 'graphite'} style={color ? `--swatch: ${color}` : undefined}></span></label>)}
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Layout</legend>
+            <div class="segmented">
+              <label><input type="radio" name="layout" value="card" checked /><span>Card</span></label>
+              <label><input type="radio" name="layout" value="custom" /><span>Custom</span></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Your markup</legend>
+            <pre><code id="markup"></code></pre>
+          </fieldset>
+        </form>
         <sigport-signin app-name="sigport" namespace="sigport-site" suggest-relays compact hide-footer></sigport-signin>
         <p>Live. Nothing leaves your browser until you pick a signer.</p>
       </section>
@@ -188,6 +275,65 @@ const frameworks = ['HTML', 'React', 'Vue', 'Svelte', 'Solid', 'Angular'];
           }
           setTimeout(() => (button.textContent = 'Copy'), 1600);
         });
+      }
+
+      // The demo's Customize panel: every choice is an attribute, a token or a class an app would set on its own panel.
+      const form = document.querySelector<HTMLFormElement>('#customize');
+      const gear = document.querySelector<HTMLButtonElement>('.gear');
+      const markup = document.querySelector<HTMLElement>('#markup');
+      if (form && gear && markup) {
+        const setOpen = (open: boolean) => {
+          form.hidden = !open;
+          gear.setAttribute('aria-expanded', String(open));
+          if (!open) gear.focus();
+        };
+        gear.addEventListener('click', () => setOpen(form.hidden));
+        form.querySelector('.close')?.addEventListener('click', () => setOpen(false));
+        form.addEventListener('keydown', (event) => event.key === 'Escape' && setOpen(false));
+        form.addEventListener('submit', (event) => event.preventDefault());
+
+        let excluded = '';
+        const apply = () => {
+          const data = new FormData(form);
+          const on = new Set(data.getAll('signer'));
+          const exclude = [...form.querySelectorAll<HTMLInputElement>('input[name=signer]')].filter((input) => !on.has(input.value)).map((input) => input.value).join(',');
+          const theme = String(data.get('theme'));
+          const accent = String(data.get('accent'));
+          const custom = data.get('layout') === 'custom';
+
+          let panel = document.querySelector('sigport-signin')!;
+          // The panel reads exclude when it makes its session, so a change of signers gets a fresh panel.
+          if (exclude !== excluded) {
+            const fresh = panel.cloneNode(false) as Element;
+            exclude ? fresh.setAttribute('exclude', exclude) : fresh.removeAttribute('exclude');
+            panel.replaceWith(fresh);
+            panel = fresh;
+            excluded = exclude;
+          }
+          panel.setAttribute('theme', theme);
+          panel.classList.toggle('custom', custom);
+          panel.toggleAttribute('hide-chevrons', custom);
+          custom ? panel.setAttribute('sides', 'none') : panel.removeAttribute('sides');
+          const style = (panel as HTMLElement).style;
+          if (accent) {
+            style.setProperty('--sigport-accent', accent);
+            style.setProperty('--sigport-accent-ink', '#ffffff');
+          } else {
+            style.removeProperty('--sigport-accent');
+            style.removeProperty('--sigport-accent-ink');
+          }
+
+          const lines = ['<sigport-signin'];
+          if (custom) lines.push('  class="custom"', '  sides="none" hide-chevrons');
+          if (exclude) lines.push(`  exclude="${exclude}"`);
+          if (theme !== 'auto') lines.push(`  theme="${theme}"`);
+          if (accent) lines.push(`  style="--sigport-accent: ${accent}"`);
+          lines.push('></sigport-signin>');
+          if (custom) lines.push('', '/* Custom: your CSS, through ::part() */', '.custom::part(list) {', '  grid-template-columns: 1fr 1fr;', '}');
+          markup.textContent = lines.join('\n');
+        };
+        form.addEventListener('change', apply);
+        apply();
       }
 
       // WebMCP: let in-browser agents ask this page how to use sigport, where the browser supports it.
