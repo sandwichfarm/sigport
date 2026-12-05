@@ -10,7 +10,8 @@ import { css } from 'lit';
  *
  * Inner parts are exposed with `part` for anything the properties do not reach:
  * `card`, `header`, `title`, `lede`, `row`, `tile`, `side`, `button`, `field`, `input`, `qr`, `error`.
- * Each adapter's tile is also `tile-<id>` (`::part(tile-extension)`, `::part(tile-remote)`, …).
+ * Each adapter's tile is also `tile-<id>` (`::part(tile-extension)`, `::part(tile-remote)`, …), and its row
+ * `row-<emphasis>`, `row-<id>`, `row-disabled`, `row-dashed` (`::part(row-top)`, `::part(row-passkey)`, …).
  */
 export const styles = css`
   :host {

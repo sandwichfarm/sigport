@@ -81,7 +81,7 @@ export interface SignInDetail {
  * @fires sigport-signin - After a sign-in. `detail.account` is the account.
  * @fires sigport-signout - After a sign-out.
  * @csspart card - The outer card.
- * @csspart row - Every row button.
+ * @csspart row - Every row button. An adapter's row also has `row-<emphasis>` (`row-top`, `row-likely`, `row-quiet`), `row-<id>`, and `row-disabled` or `row-dashed` when they apply. App rows have `row-app`; the start-pairing row, `row-pairing`.
  * @csspart tile - Every row's icon tile. An adapter's row also has `tile-<id>`, such as `tile-extension`.
  * @csspart side - The square on the right of a row.
  * @slot account-<pubkey> - A remembered or signed-in account's name, in place of the one sigport knows.
@@ -441,10 +441,12 @@ export class SigportSignIn extends LitElement {
   private renderRow(row: Row, state: SigportState): TemplateResult {
     const sigport = this.sigport!;
     const side = this.sides === 'none' || (this.sides === 'disabled' && row.enabled) ? undefined : row.side;
+    // `::part()` takes no classes, so emphasis, adapter and state go in the part list too.
+    const part = ['row', `row-${row.emphasis}`, `row-${row.id}`, ...(row.enabled ? [] : ['row-disabled']), ...(row.dashed ? ['row-dashed'] : [])].join(' ');
     return html`<li>
       <button
         type="button"
-        part="row"
+        part=${part}
         class="row ${row.emphasis} ${row.dashed ? 'dashed' : ''}"
         data-adapter=${row.id}
         ?disabled=${state.busy || !row.enabled}
@@ -533,7 +535,7 @@ export class SigportSignIn extends LitElement {
     if (!pairing?.uri) {
       // Shown when pairing does not start by itself, or to try again after it failed.
       return html`<ul><li>
-          <button type="button" part="row" class="row top" ?disabled=${state.busy} @click=${() => sigport.startPairing()}>
+          <button type="button" part="row row-top row-pairing" class="row top" ?disabled=${state.busy} @click=${() => sigport.startPairing()}>
             <span class="tile" part="tile" aria-hidden="true">${icon(PATHS.qr)}</span>
             <span class="words"><span class="name">${state.error ? t.tryAgain : view.pairing!.label}</span><span class="hint">${state.error ? t.tryAgainNote : t.pairingNote}</span></span>
             ${this.hideChevrons ? nothing : html`<span class="chev" aria-hidden="true">${icon(PATHS.chevronRight, 16)}</span>`}
@@ -682,14 +684,14 @@ export class SigportSignIn extends LitElement {
         const tile = this.renderTile({ id: app.id, logo: app.logo, label: app.name });
         if (app.installed) {
           return html`<li>
-            <button type="button" part="row" class="row top" ?disabled=${state.busy || !usable} @click=${() => sigport.choose(adapterId)}>
+            <button type="button" part="row row-top row-app${usable ? '' : ' row-disabled'}" class="row top" ?disabled=${state.busy || !usable} @click=${() => sigport.choose(adapterId)}>
               ${tile}<span class="words"><span class="name">${app.name}<span class="badge">${this.t.ready}</span></span><span class="hint">${app.platforms}</span></span>
             </button>
           </li>`;
         }
         const label = `${app.link === 'download' ? 'Get' : 'Open'} ${app.name}`;
         return html`<li>
-          <a part="row" class="row quiet" href=${app.href} target="_blank" rel="noopener noreferrer">
+          <a part="row row-quiet row-app" class="row quiet" href=${app.href} target="_blank" rel="noopener noreferrer">
             ${tile}<span class="words"><span class="name">${app.name}</span><span class="hint">${app.platforms}</span></span>
           </a>
           <a class="side" part="side" href=${app.href} target="_blank" rel="noopener noreferrer" aria-label=${label} title=${label}>${icon(app.link === 'download' ? PATHS.download : PATHS.open)}</a>

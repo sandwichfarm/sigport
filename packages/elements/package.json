@@ -1,6 +1,6 @@
 {
   "name": "@sigport/elements",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Drop-in Nostr sign-in web components: <sigport-signin> and <sigport-button>. Works in any framework.",
   "license": "MIT",
   "type": "module",

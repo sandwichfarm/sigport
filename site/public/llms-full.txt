@@ -688,7 +688,23 @@ sigport-signin::part(title) { font-family: 'Fraunces', serif; }
 sigport-signin::part(row) { min-height: 56px; }
 ```
 
-The parts are `card`, `header`, `title`, `lede`, `row`, `tile`, `side`, `button`, `field`, `input`, `qr` and `error`. Each adapter's tile is also `tile-<id>`, such as `tile-extension`. `<sigport-button>` also has `dialog`.
+The parts are `card`, `header`, `title`, `lede`, `row`, `tile`, `side`, `button`, `field`, `input`, `qr` and `error`. Each adapter's tile is also `tile-<id>`, such as `tile-extension`.
+
+`::part()` can't be combined with classes, so a row's emphasis, adapter and state are parts too:
+
+| Part | Row |
+|---|---|
+| `row-top`, `row-likely`, `row-quiet` | Its emphasis: the suggested row, a likely one, the rest |
+| `row-<id>` | One adapter's row, such as `row-passkey` |
+| `row-disabled` | A row that can't be used |
+| `row-dashed` | The throwaway's dashed row |
+| `row-app`, `row-pairing` | An app in a list; the button that shows a pairing code |
+
+```css
+sigport-signin::part(row-top) { background: var(--brand-accent-soft); border-color: var(--brand-accent); }
+sigport-signin::part(row-dashed) { border-color: var(--brand-accent); }
+sigport-signin::part(row-disabled) { opacity: 1; color: #71717a; }
+``` `<sigport-button>` also has `dialog`.
 
 ## Words
 
@@ -1347,7 +1363,7 @@ The ranking, as a pure function.
 
 `@sigport/elements/define` registers `<sigport-signin>` and `<sigport-button>` with every built-in adapter.
 
-Attributes: `app-name`, `include`, `exclude`, `snap-id`, `relays`, `namespace`, `theme`, `bare`, `hide-footer`, `hide-apps` (bare for all, or adapter ids), `hide-chevrons`, `sides` (`all`, `disabled` or `none`), `paste-first`, `apps-limit` (a number, `auto` or `none`), `apps-more`, `manual-pairing`, `compact`, `relay-timeout`, `suggest-relays`, `relay-monitors`, `monitor-pubkeys`, `monitor-max-age`. Properties: `sigport`, `strings`. Events: `sigport-signin` (`detail.account`), `sigport-signout`. Slots: `account-<pubkey>`, an account's name. Parts: as in [Theming](../guide/customize#parts), plus `tile-<id>` per adapter.
+Attributes: `app-name`, `include`, `exclude`, `snap-id`, `relays`, `namespace`, `theme`, `bare`, `hide-footer`, `hide-apps` (bare for all, or adapter ids), `hide-chevrons`, `sides` (`all`, `disabled` or `none`), `paste-first`, `apps-limit` (a number, `auto` or `none`), `apps-more`, `manual-pairing`, `compact`, `relay-timeout`, `suggest-relays`, `relay-monitors`, `monitor-pubkeys`, `monitor-max-age`. Properties: `sigport`, `strings`. Events: `sigport-signin` (`detail.account`), `sigport-signout`. Slots: `account-<pubkey>`, an account's name. Parts: as in [Theming](../guide/customize#parts), plus `tile-<id>` per adapter and `row-<emphasis>`, `row-<id>`, `row-disabled`, `row-dashed`, `row-app`, `row-pairing` on rows.
 
 
 ---

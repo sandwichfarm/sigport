@@ -42,7 +42,7 @@ sigport-signin::part(row) { min-height: 56px; }
 sigport-signin::part(title) { font-family: 'Fraunces', serif; }
 ```
 
-The parts are `card`, `header`, `title`, `lede`, `row`, `tile`, `side`, `button`, `field`, `input`, `qr` and `error`, plus `tile-<id>` per adapter (`tile-extension`, `tile-remote`, …). `sigport-button` also has `dialog`.
+The parts are `card`, `header`, `title`, `lede`, `row`, `tile`, `side`, `button`, `field`, `input`, `qr` and `error`, plus `tile-<id>` per adapter (`tile-extension`, `tile-remote`, …) and, on rows, `row-<emphasis>` (`row-top`, `row-likely`, `row-quiet`), `row-<id>`, `row-disabled`, `row-dashed`, `row-app`, `row-pairing`. `sigport-button` also has `dialog`.
 
 ## 3. Words
 

@@ -71,7 +71,23 @@ sigport-signin::part(title) { font-family: 'Fraunces', serif; }
 sigport-signin::part(row) { min-height: 56px; }
 ```
 
-The parts are `card`, `header`, `title`, `lede`, `row`, `tile`, `side`, `button`, `field`, `input`, `qr` and `error`. Each adapter's tile is also `tile-<id>`, such as `tile-extension`. `<sigport-button>` also has `dialog`.
+The parts are `card`, `header`, `title`, `lede`, `row`, `tile`, `side`, `button`, `field`, `input`, `qr` and `error`. Each adapter's tile is also `tile-<id>`, such as `tile-extension`.
+
+`::part()` can't be combined with classes, so a row's emphasis, adapter and state are parts too:
+
+| Part | Row |
+|---|---|
+| `row-top`, `row-likely`, `row-quiet` | Its emphasis: the suggested row, a likely one, the rest |
+| `row-<id>` | One adapter's row, such as `row-passkey` |
+| `row-disabled` | A row that can't be used |
+| `row-dashed` | The throwaway's dashed row |
+| `row-app`, `row-pairing` | An app in a list; the button that shows a pairing code |
+
+```css
+sigport-signin::part(row-top) { background: var(--brand-accent-soft); border-color: var(--brand-accent); }
+sigport-signin::part(row-dashed) { border-color: var(--brand-accent); }
+sigport-signin::part(row-disabled) { opacity: 1; color: #71717a; }
+``` `<sigport-button>` also has `dialog`.
 
 ## Words
 
