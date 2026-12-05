@@ -1,0 +1,23 @@
+{
+  "name": "@sigport/core",
+  "version": "0.1.0",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./all": "./src/all.ts",
+    "./adapters/extension": "./src/adapters/extension/index.ts",
+    "./adapters/guest": "./src/adapters/guest/index.ts",
+    "./adapters/local": "./src/adapters/local/index.ts",
+    "./adapters/metamask": "./src/adapters/metamask/index.ts",
+    "./adapters/onekey": "./src/adapters/onekey/index.ts",
+    "./adapters/passkey": "./src/adapters/passkey/index.ts",
+    "./adapters/readonly": "./src/adapters/readonly/index.ts",
+    "./adapters/remote": "./src/adapters/remote/index.ts"
+  },
+  "publish": {
+    "include": [
+      "src",
+      "README.md"
+    ]
+  }
+}

@@ -10,6 +10,8 @@ sigport puts a Nostr sign-in panel in your app. It finds what the visitor alread
 npm i @sigport/elements
 ```
 
+The elements, the core and the app lists are also on [JSR](https://jsr.io/@sigport): `npx jsr add @sigport/elements`, or `deno add jsr:@sigport/elements`.
+
 Using React, Vue, Svelte or Solid? Install `@sigport/react`, `@sigport/vue`, `@sigport/svelte` or `@sigport/solid` instead. Each one brings the elements and the core with it. See [Frameworks](./frameworks).
 
 ## Add the panel

@@ -1,0 +1,16 @@
+{
+  "name": "@sigport/elements",
+  "version": "0.1.1",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./define": "./src/define.ts",
+    "./auto": "./src/auto.ts"
+  },
+  "publish": {
+    "include": [
+      "src",
+      "README.md"
+    ]
+  }
+}

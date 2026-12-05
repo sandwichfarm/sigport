@@ -1,0 +1,53 @@
+name: Publish to JSR
+
+# Publishes @sigport/apps, @sigport/core and @sigport/elements to jsr.io whenever
+# main changes them. A version already on JSR is skipped, so only a bumped
+# version in a package's jsr.json goes out. Signs in with GitHub's OIDC token:
+# each package is linked to this repository on jsr.io, so no secret is needed.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/apps/**'
+      - 'packages/core/**'
+      - 'packages/elements/**'
+      - 'deno.json'
+      - '.github/workflows/jsr.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: jsr-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      # Deno resolves the npm imports from node_modules, as the build does.
+      - run: pnpm install --frozen-lockfile
+      - name: Each jsr.json has its package.json's version
+        run: |
+          for dir in apps core elements; do
+            node -e '
+              const dir = process.argv[1];
+              const npm = require(`./packages/${dir}/package.json`).version;
+              const jsr = require(`./packages/${dir}/jsr.json`).version;
+              if (npm !== jsr) { console.error(`packages/${dir}: package.json has ${npm}, jsr.json has ${jsr}`); process.exit(1); }
+            ' "$dir"
+          done
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      # Slow types: the adapter factories return the exact type defineAdapter infers.
+      - run: deno publish --allow-slow-types
