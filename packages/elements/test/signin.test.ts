@@ -1,4 +1,4 @@
-import { createSigport, type PageScope } from '@sigport/core';
+import { createSigport, defineAdapter, type PageScope } from '@sigport/core';
 import { all } from '@sigport/core/all';
 import { PrivateKeySigner } from 'applesauce-signers';
 import { describe, expect, it } from 'vitest';
@@ -122,17 +122,22 @@ describe('<sigport-signin>', () => {
     expect(list().querySelector('.chev')).toBeNull();
 
     // Every row the plan gives a side to: usable ones only lose theirs under `disabled`.
+    // A usable wallet with an info link gets a square too, until `disabled`.
+    const wallet = defineAdapter({ id: 'wallet', kind: 'wallet', label: 'Wallet', note: 'Test', links: { info: 'https://example.com/wallet' }, detect: () => 'ready', connect: async () => { throw new Error('unused'); } });
     element.hideApps = 'extension';
-    element.sigport = createSigport({ adapters: all({ extension: { apps: false } }), storage: null, scope: {} as PageScope, waitMs: 5 });
+    element.sigport = createSigport({ adapters: [wallet, ...all({ extension: { apps: false } })], storage: null, scope: {} as PageScope, waitMs: 5 });
     await element.updateComplete;
     await element.sigport.detect();
     await element.updateComplete;
     const sides = () => [...list().querySelectorAll('.side')].map((side) => (side.closest('li')!.querySelector('button.row') as HTMLButtonElement).disabled);
     expect(sides()).toContain(true);
+    expect(sides()).toContain(false);
+    expect(list().querySelector('a.side[href="https://example.com/wallet"]')).not.toBeNull();
     element.sides = 'disabled';
     await element.updateComplete;
     expect(sides().length).toBeGreaterThan(0);
     expect(sides().every(Boolean)).toBe(true);
+    expect(list().querySelector('a.side[href="https://example.com/wallet"]')).toBeNull();
     element.sides = 'none';
     await element.updateComplete;
     expect(sides()).toEqual([]);
