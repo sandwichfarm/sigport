@@ -14,6 +14,7 @@ import type { IAccount } from 'applesauce-accounts';
 import { LitElement, html, nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
 import { encode } from 'uqr';
 import { icon, PATHS } from './icons.js';
+import { moves, runTransition, type Animations, type Motion } from './motion.js';
 import { SigportRelays } from './relays.js';
 import { DEFAULT_STRINGS, type Strings } from './strings.js';
 import { styles } from './styles.js';
@@ -84,6 +85,10 @@ export interface SignInDetail {
  * @csspart row - Every row button. An adapter's row also has `row-<emphasis>` (`row-top`, `row-likely`, `row-quiet`), `row-<id>`, and `row-disabled` or `row-dashed` when they apply. App rows have `row-app`; the start-pairing row, `row-pairing`.
  * @csspart tile - Every row's icon tile. An adapter's row also has `tile-<id>`, such as `tile-extension`.
  * @csspart side - The square on the right of a row.
+ * @csspart viewport - The box whose height follows the pane in view; it animates between heights.
+ * @csspart track - The strip holding both panes; it slides.
+ * @csspart pane - Each pane: also `pane-list` (the ranked list, or who is signed in) and `pane-detail` (an adapter's screen).
+ * @fires sigport-transition - Before each animation, cancelable: see `TransitionDetail`. `preventDefault()` skips the built-in one.
  * @slot account-<pubkey> - A remembered or signed-in account's name, in place of the one sigport knows.
  * @example
  * ```html
@@ -118,6 +123,8 @@ export class SigportSignIn extends LitElement {
     relayMonitors: { attribute: 'relay-monitors' },
     monitorPubkeys: { attribute: 'monitor-pubkeys' },
     monitorMaxAge: { attribute: 'monitor-max-age' },
+    motion: { reflect: true },
+    animations: { attribute: false },
     expanded: { state: true },
     state: { state: true },
     showOthers: { state: true },
@@ -182,6 +189,13 @@ export class SigportSignIn extends LitElement {
   declare monitorPubkeys: string | undefined;
   /** Ignore monitor reports older than this, such as `12h`. */
   declare monitorMaxAge: string | undefined;
+  /** `auto` (the default) animates unless the system asks for reduced motion; `none` never animates; `full` always does. */
+  declare motion: Motion;
+  /**
+   * Replace (a function) or turn off (`false`) each kind of animation: `slide`, `resize`, `swap`.
+   * Timing comes from the `--sigport-duration` token and its per-kind overrides.
+   */
+  declare animations: Animations | undefined;
   declare protected expanded: ReadonlySet<string>;
   /** After a tap on the code: `trying` while the signer app should open, `missed` if the page is still in front. */
   declare protected opening: 'idle' | 'trying' | 'missed';
@@ -198,9 +212,31 @@ export class SigportSignIn extends LitElement {
   private owned: Sigport | undefined;
   private attached: Sigport | undefined;
   private lastActive: string | null | undefined;
-  private settleTimer: ReturnType<typeof setTimeout> | undefined;
   private openTimer: ReturnType<typeof setTimeout> | undefined;
   private lastScreen: SigportState['screen'] | undefined;
+  /** The screen last received, to tell a change of screen from any other update. */
+  private shownScreen: SigportState['screen'] | undefined;
+  /** Set while the arriving pane is drawn and fitted out of sight, before it slides in: where the slide goes. */
+  private preparing: boolean | undefined;
+  /** The slide to start after the next render. */
+  private slidePending = false;
+  /** Bumped by every slide, so a slide that was turned back mid-way does not tidy up. */
+  private generation = 0;
+  /** The last template of each pane: the pane that leaves keeps showing it while it slides away. */
+  private listTemplate: TemplateResult | undefined;
+  private detailTemplate: TemplateResult | typeof nothing = nothing;
+  /** The height the viewport is heading for, in px. */
+  private targetHeight: number | undefined;
+  /** Bumped by every height change, so only the last one unpins the viewport. */
+  private heightRun = 0;
+  private heightBusy = false;
+  /** The width the panes were last measured at. */
+  private paneWidth: number | undefined;
+  private resizer: ResizeObserver | undefined;
+  /** A pane's content to fade in after the next render. */
+  private pendingSwap: { pane: 'list' | 'detail'; direction: 'forward' | 'back' } | undefined;
+  /** Whether the list pane last showed who is signed in, or the ways to sign in. */
+  private homeMode: 'account' | 'choose' | undefined;
 
   constructor() {
     super();
@@ -223,6 +259,7 @@ export class SigportSignIn extends LitElement {
     this.settled = true;
     this.copied = 'idle';
     this.switching = false;
+    this.motion = 'auto';
   }
 
   private get t(): Strings {
@@ -244,6 +281,9 @@ export class SigportSignIn extends LitElement {
     super.disconnectedCallback();
     globalThis.removeEventListener?.('resize', this.refit);
     clearTimeout(this.openTimer);
+    this.generation += 1;
+    this.resizer?.disconnect();
+    this.resizer = undefined;
     this.unsubscribe?.();
     this.unsubscribe = undefined;
     this.attached = undefined;
@@ -291,78 +331,247 @@ export class SigportSignIn extends LitElement {
       if (state.active) this.dispatchEvent(new CustomEvent<SignInDetail>('sigport-signin', { detail: { account: state.active }, bubbles: true, composed: true }));
       else this.dispatchEvent(new CustomEvent('sigport-signout', { bubbles: true, composed: true }));
     }
-    if (state.screen !== this.lastScreen) {
-      // A new screen fits its apps afresh.
-      this.fitted = new Map();
+    if (state.screen !== this.shownScreen) {
+      const before = this.shownScreen;
+      this.shownScreen = state.screen;
       this.opening = 'idle';
-      const deep = state.screen.name !== 'list';
-      if (deep !== this.deep) this.slide(deep);
-      if (deep) this.lastScreen = state.screen;
       this.copied = 'idle';
+      const deep = state.screen.name !== 'list';
+      if (deep !== (this.preparing ?? this.deep)) this.slide(deep);
+      else if (deep && before && before.name !== 'list') {
+        // One adapter screen to another (a view and its relays): no slide, the content fades in place.
+        this.fitted = new Map();
+        this.pendingSwap = { pane: 'detail', direction: state.screen.name === 'view' ? 'back' : 'forward' };
+      }
+      if (deep) this.lastScreen = state.screen;
     }
     this.state = state;
   }
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
+    this.observe();
+    if (this.preparing !== undefined) {
+      // The arriving pane is drawn but out of sight. Fit its apps first, so it slides in at its final height.
+      if (this.preparing && this.fit()) return;
+      const deep = this.preparing;
+      this.preparing = undefined;
+      this.hold();
+      this.deep = deep;
+      this.slidePending = true;
+      return;
+    }
+    if (this.slidePending) {
+      this.slidePending = false;
+      void this.beginSlide();
+      return;
+    }
+    const mode = this.state?.active && !this.switching ? 'account' : 'choose';
+    if (this.homeMode && mode !== this.homeMode && this.settled && !this.deep) this.pendingSwap = { pane: 'list', direction: mode === 'account' ? 'forward' : 'back' };
+    if (this.state) this.homeMode = mode;
+    if (this.pendingSwap && this.settled) {
+      const { pane, direction } = this.pendingSwap;
+      this.pendingSwap = undefined;
+      const element = this.renderRoot.querySelector<HTMLElement>(`.pane.${pane}`);
+      if (element) void runTransition(this, 'swap', { direction, element });
+    }
     this.fit();
+    if (this.settled && !this.heightBusy) this.unpin();
+  }
+
+  private find<T extends HTMLElement = HTMLElement>(selector: string): T | null {
+    return this.renderRoot.querySelector<T>(selector);
+  }
+
+  /** Watch both panes, so the card's height follows whichever is in view. */
+  private observe(): void {
+    if (this.resizer || typeof ResizeObserver === 'undefined') return;
+    const panes = [...this.renderRoot.querySelectorAll<HTMLElement>('.pane.list, .pane.detail')];
+    if (panes.length < 2) return;
+    this.resizer = new ResizeObserver(() => this.followHeight());
+    for (const pane of panes) this.resizer.observe(pane);
+  }
+
+  /** The pane in view, or the one arriving. */
+  private destination(): HTMLElement | null {
+    return this.find(this.deep ? '.pane.detail' : '.pane.list');
+  }
+
+  /** Content changed size: animate the card from its height now to the new one. Before a slide starts, the slide does it. */
+  private followHeight(): void {
+    if (this.preparing !== undefined || this.slidePending) return;
+    const viewport = this.find('.viewport');
+    const pane = this.destination();
+    if (!viewport || !pane) return;
+    const to = pane.offsetHeight;
+    const width = pane.offsetWidth;
+    if (!to || !width) {
+      // Hidden (a closed dialog, display: none): nothing on screen to animate from. The next real measure starts afresh.
+      this.targetHeight = undefined;
+      return;
+    }
+    if (!this.targetHeight || width !== this.paneWidth) {
+      // The first measure is where the card starts, and a new width (the window resized) reflows the
+      // content: follow at once rather than trail behind the window.
+      this.paneWidth = width;
+      this.targetHeight = to;
+      this.heightRun += 1;
+      this.heightBusy = false;
+      for (const animation of viewport.getAnimations?.() ?? []) animation.cancel();
+      if (this.settled) this.unpin();
+      else viewport.style.height = `${to}px`;
+      return;
+    }
+    if (to === this.targetHeight) return;
+    // Pinned or animating, the viewport shows the height on screen; otherwise it already has the new one.
+    const from = viewport.style.height || viewport.getAnimations?.().length ? viewport.getBoundingClientRect().height : this.targetHeight;
+    void this.resize(from, to, this.settled ? 'content' : 'slide');
+  }
+
+  /** Animate the viewport's height. It stays pinned at `to` until the last change is done and the panes have settled. */
+  private async resize(from: number, to: number, cause: 'slide' | 'content'): Promise<void> {
+    const viewport = this.find('.viewport');
+    if (!viewport) return;
+    const run = ++this.heightRun;
+    this.targetHeight = to;
+    for (const animation of viewport.getAnimations?.() ?? []) animation.cancel();
+    viewport.style.height = `${to}px`;
+    this.heightBusy = true;
+    await runTransition(this, 'resize', { direction: this.deep ? 'forward' : 'back', element: viewport, from, to, cause });
+    if (run !== this.heightRun) return;
+    this.heightBusy = false;
+    if (this.settled && this.preparing === undefined) this.unpin();
+  }
+
+  private unpin(): void {
+    const viewport = this.find('.viewport');
+    if (viewport?.style.height) viewport.style.height = '';
+  }
+
+  /** Stop the track where it is on screen (mid-slide when the person turns back), and keep it there until the next slide starts from it. */
+  private hold(): void {
+    const track = this.find('.track');
+    if (!track) return;
+    const running = track.getAnimations?.() ?? [];
+    if (!running.length) return;
+    const transform = getComputedStyle(track).transform;
+    for (const animation of running) animation.cancel();
+    track.style.transform = transform;
   }
 
   /**
-   * The `auto` app limit: when the card runs past the bottom of the window,
+   * The `auto` app limit: when the card would run past the bottom of the window,
    * list fewer apps (never under two) behind `Show more`. It only shrinks, and
-   * starts again on a new screen or a resize.
+   * starts again on a new screen or a resize. It measures the adapter's pane on
+   * its own, so it can run before the pane slides in. Returns whether it changed the limit.
    */
-  private fit(): void {
-    if (!this.settled || !this.deep || typeof innerHeight === 'undefined') return;
-    const list = this.renderRoot.querySelector<HTMLElement>('.pane.detail ul.apps');
-    const card = this.renderRoot.querySelector<HTMLElement>('.card');
+  private fit(): boolean {
+    if (!(this.preparing ?? this.deep) || typeof innerHeight === 'undefined') return false;
+    const pane = this.find('.pane.detail');
+    const list = pane?.querySelector<HTMLElement>('ul.apps');
+    const card = this.find('.card');
+    const viewport = this.find('.viewport');
     const adapterId = list?.dataset.adapter;
-    if (!list || !card || !adapterId || this.expanded.has(adapterId)) return;
+    if (!pane || !list || !card || !viewport || !adapterId || this.expanded.has(adapterId)) return false;
     const setting = this.appsLimit ?? this.sigport?.adapter(adapterId)?.catalogLimit ?? 'auto';
-    if (setting !== 'auto') return;
+    if (setting !== 'auto') return false;
     const box = card.getBoundingClientRect();
-    if (!box.height) return;
+    if (!box.height) return false;
     // Room from the card's top to the bottom of the window. A card that starts low on the page
     // (below the fold, or under other content) is measured as if scrolled near the top.
     const top = box.top >= 0 && box.top < innerHeight / 2 ? box.top : 16;
-    const overflow = box.height - (innerHeight - top - 16);
-    if (overflow <= 0) return;
+    // The card's own border, plus the pane: what the card will measure once this pane is the one in view.
+    const needed = card.offsetHeight - viewport.offsetHeight + pane.offsetHeight;
+    const overflow = needed - (innerHeight - top - 16);
+    if (overflow <= 0) return false;
     const rows = [...list.querySelectorAll<HTMLElement>(':scope > li:not(.toggle)')];
     const row = rows[0]?.getBoundingClientRect().height ?? 0;
-    if (!row) return;
+    if (!row) return false;
     const toggle = list.querySelector(':scope > li.toggle') ? 0 : 44;
     let keep = Math.max(2, rows.length - Math.ceil((overflow + toggle) / (row + 8)));
     // A list never hides a single app (the button would take its place), so hide two.
     if (rows.length - keep === 1) keep = Math.max(2, keep - 1);
-    if (keep < rows.length && keep !== this.fitted.get(adapterId)) this.fitted = new Map([...this.fitted, [adapterId, keep]]);
+    if (keep < rows.length && keep !== this.fitted.get(adapterId)) {
+      this.fitted = new Map([...this.fitted, [adapterId, keep]]);
+      return true;
+    }
+    return false;
   }
 
-  /** Slide, then hide the pane that left, so the card takes the height of the one that stayed. */
+  /**
+   * Go to the list or to an adapter's screen. The card keeps its height on screen
+   * while the arriving pane is drawn and fitted out of sight; then the track slides
+   * and the height animates together, and the pane that left is hidden.
+   */
   private slide(deep: boolean): void {
+    this.generation += 1;
+    const viewport = this.find('.viewport');
+    if (viewport) {
+      const height = viewport.getBoundingClientRect().height;
+      for (const animation of viewport.getAnimations?.() ?? []) animation.cancel();
+      this.heightRun += 1;
+      this.heightBusy = false;
+      if (height) viewport.style.height = `${height}px`;
+    }
+    // A new screen fits its apps afresh; the screen that leaves keeps its own until it is gone.
+    if (deep) this.fitted = new Map();
+    this.pendingSwap = undefined;
     this.settled = false;
-    this.deep = deep;
-    clearTimeout(this.settleTimer);
-    this.settleTimer = setTimeout(() => {
-      this.settled = true;
-      // Move focus into the pane that arrived, for keyboard and screen reader users.
-      const pane = this.renderRoot.querySelector<HTMLElement>(deep ? '.pane.detail' : '.pane.list');
-      pane?.querySelector<HTMLElement>(deep ? '.back' : 'h2')?.focus?.();
-    }, 360);
+    this.preparing = deep;
+  }
+
+  private async beginSlide(): Promise<void> {
+    const generation = this.generation;
+    const deep = this.deep;
+    const track = this.find('.track');
+    const viewport = this.find('.viewport');
+    const list = this.find('.pane.list');
+    const detail = this.find('.pane.detail');
+    if (!track || !viewport || !list || !detail) return this.settle(deep, generation);
+    const end = deep ? 'translateX(-100%)' : 'translateX(0px)';
+    const held = track.style.transform;
+    const start = held && held !== 'none' ? held : held === 'none' ? 'translateX(0px)' : deep ? 'translateX(0px)' : 'translateX(-100%)';
+    track.style.transform = '';
+    const from = viewport.getBoundingClientRect().height;
+    const to = (deep ? detail : list).offsetHeight;
+    await Promise.all([
+      runTransition(this, 'slide', { direction: deep ? 'forward' : 'back', element: track, panes: deep ? { from: list, to: detail } : { from: detail, to: list }, transform: { from: start, to: end } }),
+      from && to ? this.resize(from, to, 'slide') : undefined,
+    ]);
+    this.settle(deep, generation);
+  }
+
+  /** Hide the pane that left, so the card takes the height of the one that stayed, and move focus into it. */
+  private settle(deep: boolean, generation: number): void {
+    if (generation !== this.generation || !this.isConnected) return;
+    this.settled = true;
+    void this.updateComplete.then(() => {
+      if (generation !== this.generation) return;
+      // Hidden (it settled in a closed dialog), there is no height yet: the next real measure starts afresh.
+      this.targetHeight = this.destination()?.offsetHeight || undefined;
+      // Move focus into the pane that arrived, for keyboard and screen reader users, without scrolling the page.
+      const pane = this.find(deep ? '.pane.detail' : '.pane.list');
+      pane?.querySelector<HTMLElement>(deep ? '.back' : 'h2')?.focus?.({ preventScroll: true });
+    });
   }
 
   override render(): TemplateResult {
     const state = this.state;
     const t = this.t;
     if (!state || !this.sigport) return html`<div class="card" part="card"><div class="pane"><p class="looking" role="status">${t.looking}</p></div></div>`;
+    // Where the panel is going: the pane that leaves keeps its last content until it is out of sight.
+    const heading = this.preparing ?? this.deep;
+    const moving = !this.settled;
+    const home = moving && heading && this.listTemplate ? this.listTemplate : (this.listTemplate = this.renderHome(state));
+    const detail = moving && !heading ? this.detailTemplate : (this.detailTemplate = this.renderDetail(state));
     const awayList = this.deep && this.settled;
     const awayDetail = !this.deep && this.settled;
     return html`
       <div class="card" part="card" aria-busy=${state.busy ? 'true' : 'false'}>
-        <div class="viewport">
-          <div class="track ${this.deep ? 'deep' : ''}">
-            <section class="pane list ${awayList ? 'away' : ''}" ?inert=${this.deep} aria-hidden=${this.deep ? 'true' : 'false'}>${this.renderHome(state)}</section>
-            <section class="pane detail ${awayDetail ? 'away' : ''}" ?inert=${!this.deep} aria-hidden=${this.deep ? 'false' : 'true'}>${this.renderDetail(state)}</section>
+        <div class="viewport" part="viewport">
+          <div class="track ${this.deep ? 'deep' : ''}" part="track">
+            <section class="pane list ${awayList ? 'away' : ''}" part="pane pane-list" ?inert=${heading} aria-hidden=${heading ? 'true' : 'false'}>${home}</section>
+            <section class="pane detail ${awayDetail ? 'away' : ''}" part="pane pane-detail" ?inert=${!heading} aria-hidden=${heading ? 'false' : 'true'}>${detail}</section>
           </div>
         </div>
       </div>
@@ -519,9 +728,12 @@ export class SigportSignIn extends LitElement {
       ? html`<button type="button" class="btn quiet small" part="button" @click=${() => sigport.openRelays()}>${t.changeRelays}</button>`
       : nothing;
     if (pairing && !pairing.uri) {
-      // Checking relays, then making the code: hold its place so nothing jumps when it arrives.
+      // Checking relays, then making the code: hold its place so nothing moves when it arrives. The slot
+      // stands in for the code, and the rows under the code are drawn but hidden, so the figure already
+      // has the height it will have (the app list is fitted to the window with it).
+      const relayed = Boolean(view.pairing!.relays?.length);
       return html`<figure class="qr" part="qr">
-        <div class="qr-slot" aria-hidden=${pairing.checks?.length ? 'false' : 'true'}>
+        <div class="qr-slot">
           ${pairing.checks?.length
             ? html`<ul class="checks">
                 ${pairing.checks.map(
@@ -529,8 +741,13 @@ export class SigportSignIn extends LitElement {
                 )}
               </ul>`
             : nothing}
+          <p class="status" role="status"><span class="dot" aria-hidden="true"></span>${pairing.checks?.length ? t.finding : t.making}</p>
         </div>
-        <p class="status" role="status"><span class="dot" aria-hidden="true"></span>${pairing.checks?.length ? t.finding : t.making}</p>
+        ${relayed
+          ? html`<p class="relay-line reserve" aria-hidden="true"><span class="dot ok"></span>${t.via} <code>${shortRelay(pairing.checks?.[0]?.url ?? view.pairing!.relays![0]!)}</code><span class="chip">${t.change}</span>${this.compact ? html`<span class="chip copy">${icon(PATHS.copy, 14)}</span>` : nothing}</p>`
+          : nothing}
+        ${this.compact && relayed ? nothing : html`<div class="actions reserve" aria-hidden="true"><span class="btn">${icon(PATHS.copy, 16)} ${t.copy}</span></div>`}
+        <p class="status reserve ${this.compact ? 'quiet' : ''}" aria-hidden="true"><span class="dot"></span>${t.waiting}</p>
       </figure>`;
     }
     if (!pairing?.uri) {
@@ -579,7 +796,7 @@ export class SigportSignIn extends LitElement {
       ${this.opening === 'trying'
         ? html`<p class="status" role="status"><span class="dot" aria-hidden="true"></span>${t.opening}</p>`
         : this.opening === 'missed'
-          ? html`<p class="note opened" role="status">${t.nothingOpened} ${signerApps ? html`<a href="#signer-apps" @click=${(event: Event) => (event.preventDefault(), this.renderRoot.querySelector('#signer-apps')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))}>${t.getSigner}</a>` : nothing} ${t.orCopy}</p>`
+          ? html`<p class="note opened" role="status">${t.nothingOpened} ${signerApps ? html`<a href="#signer-apps" @click=${(event: Event) => (event.preventDefault(), this.renderRoot.querySelector('#signer-apps')?.scrollIntoView({ block: 'nearest', behavior: moves(this.motion) ? 'smooth' : 'auto' }))}>${t.getSigner}</a>` : nothing} ${t.orCopy}</p>`
           : nothing}
       ${this.compact && pairing.relay
         ? nothing

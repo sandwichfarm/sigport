@@ -32,6 +32,12 @@ export const styles = css`
     --sigport-danger: #b91c1c;
     --sigport-ok: #15803d;
     --sigport-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+    /* Motion. Slides and height changes take --sigport-duration; swaps and the dialog a share of it.
+       Per kind: --sigport-{slide,resize,swap,dialog}-{duration,ease}. Off: motion="none". */
+    --sigport-duration: 340ms;
+    --sigport-hover-duration: 160ms;
+    --sigport-pulse-duration: 1.4s;
+    --sigport-pulse-ease: ease-in-out;
     display: block;
     width: 100%;
     max-width: var(--sigport-width);
@@ -86,16 +92,15 @@ export const styles = css`
   :host([bare]) .card { background: none; border: 0; border-radius: 0; }
 
   .viewport { overflow: hidden; }
+  /* The slide and the height are animated from script (motion.ts), so they can be retimed, replaced or turned off. */
   .track {
     display: grid;
     grid-template-columns: 100% 100%;
     align-items: start;
-    transition: transform 340ms var(--sigport-ease);
   }
   .track.deep { transform: translateX(-100%); }
   .pane { padding: var(--sigport-pad, clamp(20px, 5vw, 32px)); display: flex; flex-direction: column; gap: 20px; min-width: 0; }
   .pane.away { visibility: hidden; height: 0; padding-block: 0; overflow: hidden; }
-  @media (prefers-reduced-motion: reduce) { .track { transition: none; } }
 
   header { display: flex; flex-direction: column; gap: 8px; }
   .label { margin: 0; font-family: var(--sigport-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sigport-muted); }
@@ -123,7 +128,7 @@ export const styles = css`
     background: var(--sigport-bg);
     border: 1px solid var(--sigport-line-strong);
     border-radius: var(--sigport-radius);
-    transition: border-color 160ms var(--sigport-ease), background 160ms var(--sigport-ease);
+    transition: border-color var(--sigport-hover-duration) var(--sigport-ease), background var(--sigport-hover-duration) var(--sigport-ease);
   }
   .row:hover:not(:disabled) { border-color: var(--sigport-accent); }
   .row:focus-visible, .side:focus-visible, .btn:focus-visible, .back:focus-visible, .more:focus-visible, input:focus-visible {
@@ -173,7 +178,7 @@ export const styles = css`
     background: var(--sigport-raised);
     border: 1px solid var(--sigport-line-strong);
     border-radius: var(--sigport-radius);
-    transition: border-color 160ms var(--sigport-ease);
+    transition: border-color var(--sigport-hover-duration) var(--sigport-ease);
   }
   .side:hover { border-color: var(--sigport-accent); }
 
@@ -259,7 +264,8 @@ export const styles = css`
   .note.opened a { color: var(--sigport-ink); }
   .actions.center { justify-content: center; }
   .btn.small { min-height: 36px; font-size: 13px; }
-  .qr-slot { display: grid; place-items: center; }
+  .qr-slot { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 12px; min-height: 0; overflow: hidden; }
+  .reserve { visibility: hidden; }
   .checks { list-style: none; margin: 0; padding: 0 12px; display: grid; gap: 8px; width: 100%; }
   .checks li { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--sigport-muted); }
   .checks code { flex: 1; font: 500 12px var(--sigport-mono); color: var(--sigport-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -292,9 +298,13 @@ export const styles = css`
   .suggest .rtt { grid-row: 1 / 3; grid-column: 2; align-self: center; font: 12px var(--sigport-mono); color: var(--sigport-muted); }
   .suggest .source { margin: 0; padding: 8px 14px; font-size: 11.5px; color: var(--sigport-muted); border-top: 1px solid var(--sigport-line); }
   .status { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; font-size: 13px; color: var(--sigport-muted); }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sigport-muted); animation: pulse 1.4s ease-in-out infinite; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sigport-muted); animation: pulse var(--sigport-pulse-duration) var(--sigport-pulse-ease) infinite; }
   @keyframes pulse { 50% { opacity: 0.25; } }
-  @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
+  /* motion="none" stops every animation and transition; under reduced motion only motion="full" keeps them. */
+  :host([motion='none']) *, :host([motion='none']) *::before, :host([motion='none']) *::after { animation: none !important; transition: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    :host(:not([motion='full'])) *, :host(:not([motion='full'])) *::before, :host(:not([motion='full'])) *::after { animation: none !important; transition: none !important; }
+  }
 
   .recheck { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--sigport-muted); padding-top: 16px; border-top: 1px solid var(--sigport-line); }
   .error { margin: 0; padding: 10px 12px; font-size: 14px; color: var(--sigport-danger); background: color-mix(in srgb, var(--sigport-danger) 8%, transparent); border-radius: var(--sigport-radius); }

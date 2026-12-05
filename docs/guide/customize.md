@@ -23,10 +23,65 @@ sigport-button {
 | `--sigport-ink`, `--sigport-muted` | Text |
 | `--sigport-line`, `--sigport-line-strong` | Borders |
 | `--sigport-top-bg` | The suggested row's fill |
-| `--sigport-danger` | Errors |
+| `--sigport-danger`, `--sigport-ok` | Errors; a relay that answered |
 | `--sigport-radius`, `--sigport-width` | Corner radius, panel width |
 | `--sigport-pad`, `--sigport-lede-size` | Padding inside the card (`clamp(20px, 5vw, 32px)`), the lede's font size (`14px`) |
-| `--sigport-font`, `--sigport-mono`, `--sigport-ease` | Type and motion |
+| `--sigport-font`, `--sigport-mono` | Type |
+| `--sigport-duration`, `--sigport-ease` | Motion: see [Motion](#motion) |
+| `--sigport-hover-duration`, `--sigport-pulse-duration`, `--sigport-pulse-ease` | A row's hover; the pulsing dot while waiting |
+
+## Motion
+
+The panel slides between the list and each method's screen. The card's height follows its content: when the panel slides, when you click `Show more`, when an error appears, when the pairing code arrives. When a screen is swapped in place, such as the relays editor or signing in, the new content fades in. `<sigport-button>`'s dialog fades in and out. A slide never jumps: the app list is fitted to the window before the slide starts, and the pane that leaves keeps its content until it is out of sight.
+
+Every animation can be turned off, retimed or replaced.
+
+**Off.** `motion="auto"` is the default. It animates unless the system asks for reduced motion. `motion="none"` never animates. `motion="full"` always animates, even under reduced motion. With motion off, every change is instant, and focus still moves to the new screen.
+
+```html
+<sigport-signin motion="none"></sigport-signin>
+```
+
+**Timing.** `--sigport-duration` (`340ms`) times slides and height changes. Swaps and the dialog take 60% of it. `0ms` turns all of them off. Each kind can be set on its own with `--sigport-{slide,resize,swap,dialog}-{duration,ease}`. A kind without its own ease uses `--sigport-ease`.
+
+```css
+sigport-signin { --sigport-duration: 500ms; --sigport-swap-duration: 120ms; --sigport-slide-ease: cubic-bezier(0.3, 0, 0, 1); }
+```
+
+**Your own animation.** Set `animations` to replace a kind with a function, or to turn one off with `false`. A function gets the element to animate and what it needs: for `resize`, the height before and after; for `slide`, the two panes and the track's start and end transforms; and the token timing. When it is called, the panel is already in its end state (for a slide, the track has moved and the pane that leaves is out of view), so the function only animates *from* somewhere. Return the `Animation` (or a promise). The panel waits for it before it hides the pane that left and moves focus.
+
+```js
+panel.animations = {
+  // No slide: the arriving pane fades in where it is.
+  slide: ({ panes, duration }) => panes.to.animate([{ opacity: 0 }, { opacity: 1 }], { duration }),
+  swap: false, // swap the content without a fade
+};
+```
+
+`builtInAnimations` from `@sigport/elements` holds the defaults, so you can add to them instead:
+
+```js
+import { builtInAnimations } from '@sigport/elements';
+
+panel.animations = {
+  // The slide, with the arriving pane fading in as it comes.
+  slide: (context) => [builtInAnimations.slide(context), context.panes.to.animate([{ opacity: 0 }, { opacity: 1 }], { duration: context.duration })],
+};
+```
+
+The kinds are `slide`, `resize` (with `cause: 'slide'` or `'content'`), `swap` and `dialog`.
+
+Without JavaScript access to the element, use the `sigport-transition` event instead. It fires before each animation, bubbles out of the shadow root, and carries the same details. `preventDefault()` skips the built-in animation, and `event.detail.waitUntil(promise)` makes the panel wait for yours:
+
+```js
+document.addEventListener('sigport-transition', (event) => {
+  if (event.detail.kind !== 'slide') return;
+  event.preventDefault();
+  event.detail.waitUntil(myAnimation(event.detail.panes).finished);
+});
+```
+
+The parts `viewport` (the box whose height animates), `track` (the strip that slides) and `pane` (each pane, also `pane-list` and `pane-detail`) are there for CSS you add around these.
 
 ## Light and dark
 
@@ -38,6 +93,7 @@ sigport-button {
 - `hide-footer` removes "Secured by sigport".
 - `hide-apps`, `apps-limit` and `apps-more` control the extension and signer app lists, and `manual-pairing` waits for a click before showing the QR code. `relay-timeout`, `suggest-relays`, `relay-monitors`, `monitor-pubkeys` and `monitor-max-age` set up the pairing relays. See [Apps and pairing](./apps).
 - `compact` gives a shorter layout for tight spaces: a smaller code, copy beside the relay, and field labels read only by screen readers.
+- `motion="none"` turns the animations off; `--sigport-duration` retimes them. See [Motion](#motion).
 
 ## Matching an existing screen
 
@@ -71,7 +127,7 @@ sigport-signin::part(title) { font-family: 'Fraunces', serif; }
 sigport-signin::part(row) { min-height: 56px; }
 ```
 
-The parts are `card`, `header`, `title`, `lede`, `list`, `item`, `row`, `tile`, `side`, `button`, `field`, `input`, `qr` and `error`. Each adapter's tile is also `tile-<id>`, such as `tile-extension`.
+The parts are `card`, `header`, `title`, `lede`, `list`, `item`, `row`, `tile`, `side`, `button`, `more` (a `Show more` button), `field`, `input`, `qr`, `qr-code` (the code itself, a link on phones), `relay` (the relay line under it), `relays` and `suggestions` (the relays editor and its suggestions), and `error`. The moving parts are `viewport`, `track`, `pane`, `pane-list` and `pane-detail`: see [Motion](#motion). Each adapter's tile is also `tile-<id>`, such as `tile-extension`.
 
 `::part()` can't be combined with classes, so a row's emphasis, adapter and state are parts too:
 

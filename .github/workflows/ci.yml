@@ -22,3 +22,7 @@ jobs:
       - run: pnpm --filter @sigport/snap check
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Transition tests, frame by frame in Chromium
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm test:e2e

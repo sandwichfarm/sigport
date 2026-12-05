@@ -1,7 +1,7 @@
 import { createSigport, type PageScope } from '@sigport/core';
 import { remote } from '@sigport/core/adapters/remote';
 import { finalizeEvent, generateSecretKey } from 'nostr-tools/pure';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../src/define.js';
 import type { SigportSignIn } from '../src/signin.js';
 
@@ -115,10 +115,16 @@ describe('remote signer relays in the panel', () => {
       const input = pane.querySelector<HTMLInputElement>('#relay-input')!;
       input.value = 'relay.pri';
       input.dispatchEvent(new InputEvent('input'));
-      await tick(10);
-      await pane.updateComplete;
-      const options = [...pane.querySelectorAll('[role=option] code')].map((node) => node.textContent);
-      expect(options).toEqual(suggest ? ['relay.primal.net'] : []);
+      // Suggestions arrive after a lookup; a slow CI runner needs more than a fixed few ms, so wait for them.
+      const options = () => [...pane.querySelectorAll('[role=option] code')].map((node) => node.textContent);
+      await vi.waitFor(async () => {
+        await pane.updateComplete;
+        expect(options()).toEqual(suggest ? ['relay.primal.net'] : []);
+      }, { timeout: 2000 });
+      if (!suggest) {
+        await tick(50);
+        expect(options()).toEqual([]);
+      }
       document.body.innerHTML = '';
     }
   });

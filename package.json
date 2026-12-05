@@ -6,6 +6,7 @@
   "scripts": {
     "build": "pnpm -r --filter './packages/*' build",
     "test": "pnpm -r --filter './packages/*' test",
+    "test:e2e": "pnpm --filter @sigport/elements test:e2e",
     "typecheck": "pnpm -r --filter './packages/*' typecheck",
     "docs:dev": "pnpm --filter @sigport/docs dev",
     "docs:build": "pnpm --filter @sigport/docs build",

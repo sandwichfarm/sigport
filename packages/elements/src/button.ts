@@ -1,6 +1,7 @@
 import { describeAccount, type Sigport, type SigportState } from '@sigport/core';
 import { LitElement, css, html, nothing, type TemplateResult } from 'lit';
 import { icon, PATHS } from './icons.js';
+import { runTransition, type Animations, type Motion } from './motion.js';
 import { SigportSignIn, appsLimitConverter, hideAppsConverter, type AppsLimit, type HideApps, type Sides } from './signin.js';
 import { DEFAULT_STRINGS, type Strings } from './strings.js';
 import { styles } from './styles.js';
@@ -11,6 +12,7 @@ import { styles } from './styles.js';
  *
  * @fires sigport-signin - After a sign-in.
  * @fires sigport-signout - After a sign-out.
+ * @fires sigport-transition - Before the dialog opens or closes (and, from the panel inside, before each of its animations). Cancelable.
  * @example
  * ```html
  * <sigport-button app-name="My app"></sigport-button>
@@ -52,6 +54,9 @@ export class SigportButton extends LitElement {
     appsMore: { attribute: 'apps-more' },
     manualPairing: { type: Boolean, attribute: 'manual-pairing' },
     compact: { type: Boolean },
+    hideFooter: { type: Boolean, attribute: 'hide-footer' },
+    motion: { reflect: true },
+    animations: { attribute: false },
     state: { state: true },
   };
 
@@ -77,6 +82,11 @@ export class SigportButton extends LitElement {
   declare appsMore: string | undefined;
   declare manualPairing: boolean;
   declare compact: boolean;
+  declare hideFooter: boolean;
+  /** `auto` (the default) animates unless the system asks for reduced motion; `none` never animates; `full` always does. Passed to the panel. */
+  declare motion: Motion;
+  /** Replace or turn off each kind of animation: `dialog` here, and `slide`, `resize`, `swap` in the panel. */
+  declare animations: Animations | undefined;
   declare protected state: SigportState | undefined;
 
   private unsubscribe: (() => void) | undefined;
@@ -94,6 +104,8 @@ export class SigportButton extends LitElement {
     this.manualPairing = false;
     this.compact = false;
     this.suggestRelays = false;
+    this.hideFooter = false;
+    this.motion = 'auto';
   }
 
   override connectedCallback(): void {
@@ -133,15 +145,36 @@ export class SigportButton extends LitElement {
     }
   }
 
+  /** Bumped by every open and close, so a close that was overtaken by an open does not shut the dialog. */
+  private toggles = 0;
+
   /** Open the panel. */
   open(): void {
-    this.renderRoot.querySelector('dialog')?.showModal();
+    const dialog = this.renderRoot.querySelector('dialog');
+    if (!dialog) return;
+    const toggle = ++this.toggles;
+    this.settle(dialog);
+    if (!dialog.open) dialog.showModal();
+    void runTransition(this, 'dialog', { direction: 'open', element: dialog }).then(() => toggle === this.toggles && this.settle(dialog));
   }
 
-  /** Close the panel. */
-  close(): void {
-    this.renderRoot.querySelector('dialog')?.close();
-    this.sigport?.back();
+  /** Close the panel, once its closing animation is done. */
+  async close(): Promise<void> {
+    const dialog = this.renderRoot.querySelector('dialog');
+    if (!dialog?.open) return;
+    const toggle = ++this.toggles;
+    await runTransition(this, 'dialog', { direction: 'close', element: dialog });
+    if (toggle !== this.toggles) return;
+    dialog.close();
+    this.settle(dialog);
+  }
+
+  /** Drop what a finished open or close animation left on the dialog and its backdrop. */
+  private settle(dialog: HTMLDialogElement): void {
+    for (const animation of dialog.getAnimations?.({ subtree: true }) ?? []) {
+      const effect = animation.effect as KeyframeEffect | null;
+      if (effect?.target === dialog) animation.cancel();
+    }
   }
 
   override render(): TemplateResult {
@@ -151,11 +184,21 @@ export class SigportButton extends LitElement {
       <button type="button" class="btn ${active ? '' : 'primary'}" part="button" @click=${() => this.open()}>
         ${active ? describeAccount(active).name : t.button}
       </button>
-      <dialog part="dialog" aria-label=${t.label} @close=${() => this.sigport?.back()} @click=${(event: MouseEvent) => event.target === event.currentTarget && this.close()}>
+      <dialog
+        part="dialog"
+        aria-label=${t.label}
+        @close=${() => this.sigport?.back()}
+        @cancel=${(event: Event) => {
+          // Escape: close with the same animation as the close button.
+          event.preventDefault();
+          void this.close();
+        }}
+        @click=${(event: MouseEvent) => event.target === event.currentTarget && void this.close()}
+      >
         <div class="wrap">
-          <button type="button" class="close" aria-label=${t.close} @click=${() => this.close()}>${icon(PATHS.close)}</button>
+          <button type="button" class="close" aria-label=${t.close} @click=${() => void this.close()}>${icon(PATHS.close)}</button>
           ${this.sigport
-            ? html`<sigport-signin .sigport=${this.sigport} .strings=${this.strings} theme=${this.theme} .hideApps=${this.hideApps} ?hide-chevrons=${this.hideChevrons} .sides=${this.sides} ?paste-first=${this.pasteFirst} .appsLimit=${this.appsLimit} .appsMore=${this.appsMore} ?compact=${this.compact} @sigport-signin=${() => this.close()}></sigport-signin>`
+            ? html`<sigport-signin .sigport=${this.sigport} .strings=${this.strings} theme=${this.theme} .hideApps=${this.hideApps} ?hide-chevrons=${this.hideChevrons} .sides=${this.sides} ?paste-first=${this.pasteFirst} .appsLimit=${this.appsLimit} .appsMore=${this.appsMore} ?compact=${this.compact} ?hide-footer=${this.hideFooter} motion=${this.motion} .animations=${this.animations} @sigport-signin=${() => void this.close()}></sigport-signin>`
             : nothing}
         </div>
       </dialog>
