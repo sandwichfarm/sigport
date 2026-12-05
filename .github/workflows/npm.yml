@@ -1,0 +1,68 @@
+name: Publish to npm
+
+# Publishes @sigport packages to npm, by hand: Actions → Publish to npm → Run workflow.
+# A version already on npm is skipped, so only a bumped version in a package's
+# package.json goes out. Signs in with GitHub's OIDC token (npm trusted publishing):
+# each package names this repository and this workflow file (npm.yml) as its
+# trusted publisher on npmjs.com, so no token or secret is needed, and npm adds
+# provenance to every version it publishes this way.
+
+on:
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: 'Folder names under packages/, space separated, in dependency order'
+        required: true
+        default: 'apps core elements'
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      # No registry-url: an .npmrc with a token placeholder would stop npm from using OIDC.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install -g npm@latest && npm --version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Publish what npm doesn't have yet
+        env:
+          PACKAGES: ${{ inputs.packages }}
+        run: |
+          set -euo pipefail
+          read -r -a dirs <<<"$PACKAGES"
+          for dir in "${dirs[@]}"; do
+            [[ "$dir" =~ ^[a-z0-9-]+$ && -f "packages/$dir/package.json" ]] || { echo "::error::packages/$dir is not a package"; exit 1; }
+            [[ "$(node -p "require('./packages/$dir/package.json').private === true")" == false ]] || { echo "::error::packages/$dir is private"; exit 1; }
+          done
+          out=$(mktemp -d)
+          for dir in "${dirs[@]}"; do
+            name=$(node -p "require('./packages/$dir/package.json').name")
+            version=$(node -p "require('./packages/$dir/package.json').version")
+            if npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "$name@$version is already on npm; skipping"
+              continue
+            fi
+            # pnpm pack rewrites workspace: ranges to real versions; check that none survive.
+            tarball=$(cd "packages/$dir" && pnpm pack --pack-destination "$out" | tail -1)
+            if tar -xOf "$tarball" package/package.json | grep -q '"workspace:'; then
+              echo "::error::$name: the packed package.json still has a workspace: range"
+              exit 1
+            fi
+            echo "Publishing $name@$version"
+            npm publish "$tarball" --access public
+            echo "### Published \`$name@$version\`" >> "$GITHUB_STEP_SUMMARY"
+          done
