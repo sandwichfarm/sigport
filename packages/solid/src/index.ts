@@ -1,5 +1,5 @@
 import { createSigport, type Sigport, type SigportOptions, type SigportState } from '@sigport/core';
-import type { SignInDetail, SigportSignIn, Strings } from '@sigport/elements';
+import type { Animations, Motion, SignInDetail, SigportSignIn, Strings } from '@sigport/elements';
 import type { IAccount } from 'applesauce-accounts';
 import { createContext, createEffect, createSignal, onCleanup, onMount, useContext, type Accessor, type JSX } from 'solid-js';
 
@@ -53,6 +53,11 @@ export interface SignInProps {
   readonly relayMonitors?: string | readonly string[];
   readonly monitorPubkeys?: string | readonly string[];
   readonly monitorMaxAge?: string;
+  readonly relays?: string | readonly string[];
+  readonly namespace?: string;
+  readonly hideFooter?: boolean;
+  readonly motion?: Motion;
+  readonly animations?: Animations;
   readonly strings?: Partial<Strings>;
   readonly bare?: boolean;
 }
@@ -68,8 +73,9 @@ function wrapper(tag: 'sigport-signin' | 'sigport-button') {
       const sigport = props.sigport ?? provided;
       if (sigport) element.sigport = sigport;
       if (props.strings) element.strings = props.strings;
+      element.animations = props.animations;
       element.setAttribute('theme', props.theme ?? 'auto');
-      for (const [name, value] of [['include', props.include], ['exclude', props.exclude], ['app-name', props.appName], ['snap-id', props.snapId], ['apps-limit', props.appsLimit === undefined ? undefined : String(props.appsLimit)], ['apps-more', props.appsMore], ['relay-timeout', props.relayTimeout === undefined ? undefined : String(props.relayTimeout)], ['relay-monitors', joined(props.relayMonitors)], ['monitor-pubkeys', joined(props.monitorPubkeys)], ['monitor-max-age', props.monitorMaxAge], ['hide-apps', typeof props.hideApps === 'boolean' ? undefined : joined(props.hideApps)], ['sides', props.sides]] as const) {
+      for (const [name, value] of [['include', props.include], ['exclude', props.exclude], ['app-name', props.appName], ['snap-id', props.snapId], ['apps-limit', props.appsLimit === undefined ? undefined : String(props.appsLimit)], ['apps-more', props.appsMore], ['relay-timeout', props.relayTimeout === undefined ? undefined : String(props.relayTimeout)], ['relay-monitors', joined(props.relayMonitors)], ['monitor-pubkeys', joined(props.monitorPubkeys)], ['monitor-max-age', props.monitorMaxAge], ['hide-apps', typeof props.hideApps === 'boolean' ? undefined : joined(props.hideApps)], ['sides', props.sides], ['relays', joined(props.relays)], ['namespace', props.namespace], ['motion', props.motion]] as const) {
         if (value) element.setAttribute(name, value);
         else element.removeAttribute(name);
       }
@@ -80,6 +86,7 @@ function wrapper(tag: 'sigport-signin' | 'sigport-button') {
       element.toggleAttribute('manual-pairing', Boolean(props.manualPairing));
       element.toggleAttribute('suggest-relays', Boolean(props.suggestRelays));
       element.toggleAttribute('compact', Boolean(props.compact));
+      element.toggleAttribute('hide-footer', Boolean(props.hideFooter));
     });
     const signIn = (event: Event) => props.onSignIn?.((event as CustomEvent<SignInDetail>).detail.account);
     const signOut = () => props.onSignOut?.();

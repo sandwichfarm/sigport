@@ -1,5 +1,5 @@
 import { createSigport, type Sigport, type SigportOptions, type SigportState } from '@sigport/core';
-import type { SignInDetail, SigportSignIn, Strings } from '@sigport/elements';
+import type { Animations, Motion, SignInDetail, SigportSignIn, Strings } from '@sigport/elements';
 import type { IAccount } from 'applesauce-accounts';
 import { createContext, createElement, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
 
@@ -99,6 +99,16 @@ export interface SignInProps {
   readonly monitorPubkeys?: string | readonly string[];
   /** Ignore monitor reports older than this, such as `12h`. */
   readonly monitorMaxAge?: string;
+  /** Pairing relays, comma separated or a list. */
+  readonly relays?: string | readonly string[];
+  /** Storage key prefix. */
+  readonly namespace?: string;
+  /** Hide the `Secured by sigport` line. */
+  readonly hideFooter?: boolean;
+  /** `'auto'` (the default) animates unless the system asks for reduced motion; `'none'` never; `'full'` always. */
+  readonly motion?: Motion;
+  /** Replace (a function) or turn off (`false`) each kind of animation: `slide`, `resize`, `swap`, `dialog`. */
+  readonly animations?: Animations;
   readonly strings?: Partial<Strings>;
   readonly bare?: boolean;
   readonly className?: string;
@@ -120,7 +130,8 @@ function useElement(tag: 'sigport-signin' | 'sigport-button', props: SignInProps
     if (!element) return;
     if (sigport) element.sigport = sigport;
     if (props.strings) element.strings = props.strings;
-  }, [sigport, props.strings]);
+    element.animations = props.animations;
+  }, [sigport, props.strings, props.animations]);
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
@@ -153,6 +164,10 @@ function useElement(tag: 'sigport-signin' | 'sigport-button', props: SignInProps
     ...(props.relayMonitors ? { 'relay-monitors': joined(props.relayMonitors) } : {}),
     ...(props.monitorPubkeys ? { 'monitor-pubkeys': joined(props.monitorPubkeys) } : {}),
     ...(props.monitorMaxAge ? { 'monitor-max-age': props.monitorMaxAge } : {}),
+    ...(props.relays ? { relays: joined(props.relays) } : {}),
+    ...(props.namespace ? { namespace: props.namespace } : {}),
+    ...(props.hideFooter ? { 'hide-footer': '' } : {}),
+    ...(props.motion ? { motion: props.motion } : {}),
     ...(props.bare ? { bare: '' } : {}),
     ...(props.className ? { class: props.className } : {}),
   });

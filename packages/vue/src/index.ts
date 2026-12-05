@@ -1,5 +1,5 @@
 import { createSigport, type Sigport, type SigportOptions, type SigportState } from '@sigport/core';
-import type { SignInDetail, SigportSignIn, Strings } from '@sigport/elements';
+import type { Animations, Motion, SignInDetail, SigportSignIn, Strings } from '@sigport/elements';
 import type { IAccount } from 'applesauce-accounts';
 import { defineComponent, h, inject, onMounted, onScopeDispose, provide, ref, shallowRef, watchEffect, type InjectionKey, type PropType, type ShallowRef } from 'vue';
 
@@ -64,6 +64,11 @@ const props = {
   relayMonitors: [String, Array] as PropType<string | readonly string[]>,
   monitorPubkeys: [String, Array] as PropType<string | readonly string[]>,
   monitorMaxAge: String,
+  relays: [String, Array] as PropType<string | readonly string[]>,
+  namespace: String,
+  hideFooter: Boolean,
+  motion: String as PropType<Motion>,
+  animations: Object as PropType<Animations>,
   strings: Object as PropType<Partial<Strings>>,
   bare: Boolean,
 };
@@ -85,6 +90,7 @@ function wrapper(tag: 'sigport-signin' | 'sigport-button', name: string) {
         const sigport = p.sigport ?? provided;
         if (sigport) node.sigport = sigport;
         if (p.strings) node.strings = p.strings;
+        node.animations = p.animations;
       });
       return () =>
         h(tag, {
@@ -107,6 +113,10 @@ function wrapper(tag: 'sigport-signin' | 'sigport-button', name: string) {
           'relay-monitors': joined(p.relayMonitors),
           'monitor-pubkeys': joined(p.monitorPubkeys),
           'monitor-max-age': p.monitorMaxAge,
+          relays: joined(p.relays),
+          namespace: p.namespace,
+          'hide-footer': p.hideFooter ? '' : undefined,
+          motion: p.motion,
           bare: p.bare ? '' : undefined,
           onSigportSignin: (event: CustomEvent<SignInDetail>) => emit('signin', event.detail.account),
           onSigportSignout: () => emit('signout'),
