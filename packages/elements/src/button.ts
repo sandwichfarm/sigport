@@ -42,6 +42,7 @@ export class SigportButton extends LitElement {
     hideApps: { attribute: 'hide-apps', converter: hideAppsConverter },
     hideChevrons: { type: Boolean, attribute: 'hide-chevrons' },
     sides: {},
+    pasteFirst: { type: Boolean, attribute: 'paste-first' },
     appsLimit: { attribute: 'apps-limit', converter: appsLimitConverter },
     relayTimeout: { type: Number, attribute: 'relay-timeout' },
     suggestRelays: { type: Boolean, attribute: 'suggest-relays' },
@@ -66,6 +67,7 @@ export class SigportButton extends LitElement {
   declare hideApps: HideApps;
   declare hideChevrons: boolean;
   declare sides: Sides;
+  declare pasteFirst: boolean;
   declare appsLimit: AppsLimit | undefined;
   declare relayTimeout: number | undefined;
   declare suggestRelays: boolean;
@@ -88,6 +90,7 @@ export class SigportButton extends LitElement {
     this.hideApps = false;
     this.hideChevrons = false;
     this.sides = 'all';
+    this.pasteFirst = false;
     this.manualPairing = false;
     this.compact = false;
     this.suggestRelays = false;
@@ -152,7 +155,7 @@ export class SigportButton extends LitElement {
         <div class="wrap">
           <button type="button" class="close" aria-label=${t.close} @click=${() => this.close()}>${icon(PATHS.close)}</button>
           ${this.sigport
-            ? html`<sigport-signin .sigport=${this.sigport} .strings=${this.strings} theme=${this.theme} .hideApps=${this.hideApps} ?hide-chevrons=${this.hideChevrons} .sides=${this.sides} .appsLimit=${this.appsLimit} .appsMore=${this.appsMore} ?compact=${this.compact} @sigport-signin=${() => this.close()}></sigport-signin>`
+            ? html`<sigport-signin .sigport=${this.sigport} .strings=${this.strings} theme=${this.theme} .hideApps=${this.hideApps} ?hide-chevrons=${this.hideChevrons} .sides=${this.sides} ?paste-first=${this.pasteFirst} .appsLimit=${this.appsLimit} .appsMore=${this.appsMore} ?compact=${this.compact} @sigport-signin=${() => this.close()}></sigport-signin>`
             : nothing}
         </div>
       </dialog>

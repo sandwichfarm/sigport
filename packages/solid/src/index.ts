@@ -43,6 +43,7 @@ export interface SignInProps {
   readonly hideApps?: boolean | string | readonly string[];
   readonly hideChevrons?: boolean;
   readonly sides?: 'all' | 'disabled' | 'none';
+  readonly pasteFirst?: boolean;
   readonly appsLimit?: number | 'auto' | 'none';
   readonly appsMore?: string;
   readonly manualPairing?: boolean;
@@ -75,6 +76,7 @@ function wrapper(tag: 'sigport-signin' | 'sigport-button') {
       element.toggleAttribute('bare', Boolean(props.bare));
       if (typeof props.hideApps === 'boolean' || props.hideApps === undefined) element.toggleAttribute('hide-apps', Boolean(props.hideApps));
       element.toggleAttribute('hide-chevrons', Boolean(props.hideChevrons));
+      element.toggleAttribute('paste-first', Boolean(props.pasteFirst));
       element.toggleAttribute('manual-pairing', Boolean(props.manualPairing));
       element.toggleAttribute('suggest-relays', Boolean(props.suggestRelays));
       element.toggleAttribute('compact', Boolean(props.compact));

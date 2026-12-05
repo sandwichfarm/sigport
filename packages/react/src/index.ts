@@ -79,6 +79,8 @@ export interface SignInProps {
   readonly hideChevrons?: boolean;
   /** Which rows get the square on their right: `'all'` (the default), `'disabled'` or `'none'`. */
   readonly sides?: 'all' | 'disabled' | 'none';
+  /** Put the remote signer's paste field before its pairing code. */
+  readonly pasteFirst?: boolean;
   /** How many apps to list before `Show more`: a number, `'auto'` (fit the window, the default) or `'none'`. */
   readonly appsLimit?: number | 'auto' | 'none';
   /** The words on the `Show more` button. `{count}` is the number hidden. */
@@ -141,6 +143,7 @@ function useElement(tag: 'sigport-signin' | 'sigport-button', props: SignInProps
     ...(props.hideApps ? { 'hide-apps': props.hideApps === true ? '' : joined(props.hideApps as string | readonly string[]) } : {}),
     ...(props.hideChevrons ? { 'hide-chevrons': '' } : {}),
     ...(props.sides ? { sides: props.sides } : {}),
+    ...(props.pasteFirst ? { 'paste-first': '' } : {}),
     ...(props.appsLimit !== undefined ? { 'apps-limit': String(props.appsLimit) } : {}),
     ...(props.appsMore ? { 'apps-more': props.appsMore } : {}),
     ...(props.manualPairing ? { 'manual-pairing': '' } : {}),

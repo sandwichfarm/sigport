@@ -19,7 +19,7 @@ sigport-signin, sigport-button {
   --sigport-font: 'Geist', system-ui, sans-serif;
   --sigport-mono: 'Geist Mono', monospace;
   --sigport-width: 30rem;
-  /* also: --sigport-raised --sigport-bg --sigport-sunken --sigport-ink --sigport-muted
+  /* also: --sigport-pad --sigport-lede-size --sigport-raised --sigport-bg --sigport-sunken --sigport-ink --sigport-muted
            --sigport-line --sigport-line-strong --sigport-top-bg --sigport-danger --sigport-ease */
 }
 ```
@@ -28,7 +28,7 @@ sigport-signin, sigport-button {
 - **No card chrome:** the `bare` attribute removes it, so the panel sits inside your own card or modal.
 - **Hide "Secured by sigport":** `hide-footer`.
 - **App lists:** `hide-apps` hides the extension and signer app lists; `hide-apps="extension"` hides only that adapter's (comma-separated ids). `apps-limit` is `auto` by default (as many as fit the window, at least two), a number (`apps-limit="3"`) or `none` (all). `apps-more="Show {count} more"` sets the button's words.
-- **Matching an existing screen:** `hide-chevrons` drops row chevrons; `sides="disabled"` keeps the right-hand square only on unusable rows (`none` drops all); `::part(tile-<id>)` colors one method's tile; `<span slot="account-<pubkey>">` names a remembered or signed-in account.
+- **Matching an existing screen:** `hide-chevrons` drops row chevrons; `sides="disabled"` keeps the right-hand square only on unusable rows (`none` drops all); `paste-first` (with `manual-pairing`) puts the remote signer's paste field before its pairing code; `::part(tile-<id>)` colors one method's tile; `<span slot="account-<pubkey>">` names a remembered or signed-in account.
 - **Tight spaces:** `compact` makes the remote signer view shorter (smaller code, copy beside the relay, visually hidden field labels).
 - **Pairing code:** shown as soon as the remote signer opens, after its relays are checked (first that answers wins; `relay-timeout` in ms). On a phone, tapping the code opens the signer app. `manual-pairing` waits for a click instead.
 - **Pairing relays:** people change them from the `Change` button under the code; their choice is remembered. `suggest-relays` turns on NIP-66 suggestions; `relay-monitors`, `monitor-pubkeys` (comma separated) and `monitor-max-age="12h"` tune them. Suggestions fail silently.

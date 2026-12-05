@@ -109,6 +109,7 @@ export class SigportSignIn extends LitElement {
     hideApps: { attribute: 'hide-apps', converter: hideAppsConverter },
     hideChevrons: { type: Boolean, attribute: 'hide-chevrons' },
     sides: {},
+    pasteFirst: { type: Boolean, attribute: 'paste-first' },
     appsLimit: { attribute: 'apps-limit', converter: appsLimitConverter },
     appsMore: { attribute: 'apps-more' },
     manualPairing: { type: Boolean, attribute: 'manual-pairing' },
@@ -163,6 +164,8 @@ export class SigportSignIn extends LitElement {
   declare hideChevrons: boolean;
   /** Which rows get the square on their right: `all` (the default), `disabled` (only rows that cannot be used) or `none`. */
   declare sides: Sides;
+  /** In a view with both, put the paste field before the pairing code. Pair with `manual-pairing` so the code waits for a click. */
+  declare pasteFirst: boolean;
   /** How many apps to list before `Show more`: a number, `auto` (as many as fit in the window, the default) or `none`. */
   declare appsLimit: AppsLimit | undefined;
   /** The words on the `Show more` button. `{count}` is the number hidden. */
@@ -207,6 +210,7 @@ export class SigportSignIn extends LitElement {
     this.hideApps = false;
     this.hideChevrons = false;
     this.sides = 'all';
+    this.pasteFirst = false;
     this.suggestRelays = false;
     this.manualPairing = false;
     this.strings = {};
@@ -376,7 +380,7 @@ export class SigportSignIn extends LitElement {
     if (state.active && !this.switching) {
       const who = describeAccount(state.active);
       return html`
-        <header part="header"><p class="label">${t.signedInAs}</p><h2 part="title" tabindex="-1"><slot name="account-${state.active.pubkey}">${who.name}</slot></h2><p class="lede">${who.via}</p></header>
+        <header part="header"><p class="label">${t.signedInAs}</p><h2 part="title" tabindex="-1"><slot name="account-${state.active.pubkey}">${who.name}</slot></h2><p class="lede" part="lede">${who.via}</p></header>
         <div class="actions">
           <button type="button" class="btn primary" part="button" @click=${() => sigport.signOut()}>${t.signOut}</button>
           <button type="button" class="btn" part="button" @click=${() => (this.switching = true)}>${t.switchAccount}</button>
@@ -477,7 +481,7 @@ export class SigportSignIn extends LitElement {
       const adapter = sigport.adapter(screen.adapter);
       const isExtension = adapter?.kind === 'extension';
       return html`${back}
-        <header part="header"><h2 part="title">${isExtension ? t.extensionsTitle : `${adapter?.label ?? ''}: ${t.apps}`}</h2><p class="lede">${isExtension ? t.extensionsLede : t.appsLede}</p></header>
+        <header part="header"><h2 part="title">${isExtension ? t.extensionsTitle : `${adapter?.label ?? ''}: ${t.apps}`}</h2><p class="lede" part="lede">${isExtension ? t.extensionsLede : t.appsLede}</p></header>
         ${this.renderCatalog(screen.adapter, state)}
         ${error}
         <div class="recheck"><span>${t.installedRecheck}</span><button type="button" class="btn" part="button" @click=${() => sigport.recheck()}>${icon(PATHS.refresh, 16)} ${t.recheck}</button></div>`;
@@ -491,11 +495,14 @@ export class SigportSignIn extends LitElement {
     if (!view) return back;
     const adapter = sigport.adapter(screen.adapter);
     const catalog = screen.name === 'view' && adapter?.catalog?.length && !appsHidden(this.hideApps, screen.adapter);
+    const form = Boolean(view.fields?.length || view.actions?.length);
     return html`${back}
       <header part="header"><h2 part="title">${view.title}</h2>${view.lede ? html`<p class="lede" part="lede">${view.lede}</p>` : nothing}</header>
-      ${view.pairing ? this.renderPairing(view, state) : nothing}
-      ${view.pairing && (view.fields?.length || view.actions?.length) ? html`<div class="or">${t.orPaste}</div>` : nothing}
-      ${view.fields?.length || view.actions?.length ? this.renderForm(view, state) : nothing}
+      ${this.pasteFirst && view.pairing && form
+        ? html`${this.renderForm(view, state)}<div class="or">${t.orPair}</div>${this.renderPairing(view, state)}`
+        : html`${view.pairing ? this.renderPairing(view, state) : nothing}
+            ${view.pairing && form ? html`<div class="or">${t.orPaste}</div>` : nothing}
+            ${form ? this.renderForm(view, state) : nothing}`}
       ${view.note ? html`<p class="note">${view.note}</p>` : nothing}
       ${error}
       ${catalog ? html`<p class="label" id="signer-apps" style="margin-top:4px">${t.appsTitle}</p>${this.renderCatalog(screen.adapter, state)}` : nothing}`;

@@ -92,7 +92,7 @@ export const styles = css`
     transition: transform 340ms var(--sigport-ease);
   }
   .track.deep { transform: translateX(-100%); }
-  .pane { padding: clamp(20px, 5vw, 32px); display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .pane { padding: var(--sigport-pad, clamp(20px, 5vw, 32px)); display: flex; flex-direction: column; gap: 20px; min-width: 0; }
   .pane.away { visibility: hidden; height: 0; padding-block: 0; overflow: hidden; }
   @media (prefers-reduced-motion: reduce) { .track { transition: none; } }
 
@@ -100,6 +100,7 @@ export const styles = css`
   .label { margin: 0; font-family: var(--sigport-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sigport-muted); }
   h2 { margin: 0; font-size: 24px; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; }
   .lede, .note { margin: 0; font-size: 14px; line-height: 1.5; color: var(--sigport-muted); }
+  .lede { font-size: var(--sigport-lede-size, 14px); }
   .note { font-size: 13px; }
 
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }

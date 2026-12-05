@@ -19,6 +19,7 @@ export interface SignInProps {
   hideApps?: boolean | string | string[];
   hideChevrons?: boolean;
   sides?: 'all' | 'disabled' | 'none';
+  pasteFirst?: boolean;
   appsLimit?: number;
   appsMore?: string;
   manualPairing?: boolean;

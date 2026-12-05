@@ -158,4 +158,25 @@ describe('<sigport-signin>', () => {
     expect(slot!.textContent).toContain(pubkey.slice(0, 8));
     element.remove();
   });
+  it('puts the paste field first when asked', async () => {
+    const element = document.createElement('sigport-signin') as SigportSignIn;
+    element.setAttribute('manual-pairing', '');
+    element.setAttribute('paste-first', '');
+    element.setAttribute('hide-chevrons', '');
+    document.body.append(element);
+    await element.updateComplete;
+    await element.sigport!.detect();
+    await element.sigport!.choose('remote');
+    await tick();
+    await element.updateComplete;
+    const detail = element.shadowRoot!.querySelector('.pane.detail')!;
+    const form = detail.querySelector('form')!;
+    const pair = [...detail.querySelectorAll('button.row')].find((row) => row.textContent?.includes('Show a pairing code'))!;
+    expect(form).not.toBeNull();
+    expect(pair).not.toBeUndefined();
+    expect(form.compareDocumentPosition(pair) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(detail.textContent).toContain('or pair from the signer');
+    expect(pair.querySelector('.chev')).toBeNull();
+    element.remove();
+  });
 });

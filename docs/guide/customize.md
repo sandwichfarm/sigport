@@ -25,6 +25,7 @@ sigport-button {
 | `--sigport-top-bg` | The suggested row's fill |
 | `--sigport-danger` | Errors |
 | `--sigport-radius`, `--sigport-width` | Corner radius, panel width |
+| `--sigport-pad`, `--sigport-lede-size` | Padding inside the card (`clamp(20px, 5vw, 32px)`), the lede's font size (`14px`) |
 | `--sigport-font`, `--sigport-mono`, `--sigport-ease` | Type and motion |
 
 ## Light and dark
@@ -45,6 +46,7 @@ To make the panel look like a sign-in screen you already have, without subclassi
 - `hide-chevrons` draws no chevron on rows that open another view.
 - `sides="disabled"` keeps the square on the right of a row only on rows that can't be used, such as a missing extension's link to NIP-07. `sides="none"` drops them all. The default, `all`, also gives usable rows an info or apps square.
 - `hide-apps="extension"` hides only that adapter's apps (a comma-separated list of ids; bare `hide-apps` hides them all). With the extension's apps hidden, a missing extension is a disabled "None found" row with an info square, rather than a row that opens the extension list.
+- `paste-first`, with `manual-pairing`, puts the remote signer's paste field first, then "or pair from the signer" and the button that shows the code.
 - Each method's tile is its own part, `tile-<id>`, so it can be colored on its own:
 
   ```css
